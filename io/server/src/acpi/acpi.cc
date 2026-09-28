@@ -463,11 +463,12 @@ static int acpi_enter_sleep(int sleepstate = 3 /* s3 */)
 
   AcpiLeaveSleepStatePrep(sleepstate);
 
-  ACPI_EVENT_STATUS pwr_btn_s;
+  ACPI_EVENT_STATUS pwr_btn_s = 0;
 
-  AcpiGetEventStatus(ACPI_EVENT_POWER_BUTTON, &pwr_btn_s);
-
-  if (pwr_btn_s & ACPI_EVENT_FLAG_SET)
+  status = AcpiGetEventStatus(ACPI_EVENT_POWER_BUTTON, &pwr_btn_s);
+  if (ACPI_FAILURE(status))
+    d_printf(DBG_WARN, "warning: cannot get the power button event status\n");
+  else if (pwr_btn_s & ACPI_EVENT_FLAG_SET)
     {
       AcpiClearEvent(ACPI_EVENT_POWER_BUTTON);
       /* FIXME: remember for later */
