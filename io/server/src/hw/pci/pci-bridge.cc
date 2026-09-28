@@ -367,6 +367,7 @@ public:
 
         // look for functions in ARI style (optimization to improve enumeration
         // performance)
+        unsigned prev_func = 0;
         while (ari.Config::is_valid())
           {
             l4_uint8_t next_func =
@@ -377,6 +378,16 @@ public:
               // section 7.8.8 ARI Extended Capability).
               return;
 
+            if (next_func <= prev_func)
+              {
+                // The function list must be ascending.
+                d_printf(DBG_WARN,
+                         "warning: malformed ARI function list at function"
+                         " %u: next function %u\n", prev_func, next_func);
+                return;
+              }
+
+            prev_func = next_func;
             d = discover_func(host_bus, cfg, 0, next_func);
             if (!d)
               // Should never happen with, a non-null next_func must always
