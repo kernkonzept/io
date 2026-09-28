@@ -294,7 +294,9 @@ l4_addr_t res_map_iomem(l4_uint64_t phys, l4_uint64_t size, bool cached)
   bool need_map = false;
   int all_ok = 0;
 
-  // The loop goes one page beyond the requested mapping length.
+  // The loop goes one page beyond the requested mapping length. Note that this
+  // page may be outside of the iomem region, so its bits in the page bitmaps
+  // must not be accessed.
   l4_addr_t const end_page = (r.size + r.phys - iomem->phys) >> Page_shift;
   for (l4_addr_t i = (r.phys - iomem->phys) >> Page_shift; i <= end_page; ++i)
     {
@@ -333,7 +335,8 @@ l4_addr_t res_map_iomem(l4_uint64_t phys, l4_uint64_t size, bool cached)
       // A new mapping region is started by either
       //   a) the first unmapped page in the range, or
       //   b) the first page that needs to be upgraded to a cached mapping.
-      else if (!iomem->pages[i] || (cached && !iomem->cached[i]))
+      else if (i < end_page
+               && (!iomem->pages[i] || (cached && !iomem->cached[i])))
 	{
 	  min = i << Page_shift;
 	  need_map = true;
