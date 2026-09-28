@@ -291,7 +291,7 @@ Vi::Pci_proxy_dev::cfg_read(l4_uint32_t reg, l4_uint32_t *v, Cfg_width order)
     case 0x18:
     case 0x1c:
     case 0x20:
-    case 0x24: buf = _vbars.read(reg - 0x10, order); break;
+    case 0x24: buf = _vbars.read(dw_reg - 0x10, Hw::Pci::Cfg_long); break;
     case Hw::Pci::Config::Subsys_vendor: /* offset 0x2c */
                buf = p->subsys_vendor_ids();
                break;
