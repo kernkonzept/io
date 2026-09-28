@@ -329,7 +329,11 @@ Generic_device::register_property(std::string const &n, Property *prop)
 Property *
 Generic_device::property(std::string const &name)
 {
-  return _properties[name];
+  auto i = _properties.find(name);
+  if (i == _properties.end())
+    return nullptr;
+
+  return i->second;
 }
 
 void dump(Device *d)
