@@ -192,6 +192,9 @@ public:
         if (requester_id < m.in_base || requester_id >= m.in_base + m.length)
           continue;
 
+        if (!m.translator)
+          continue;
+
         l4_uint64_t device_id = requester_id + m.out_base - m.in_base;
         return m.translator->translate_device_id(device_id);
       }
