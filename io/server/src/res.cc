@@ -427,6 +427,7 @@ void res_revoke_iomem(l4_uint64_t phys, l4_uint64_t size)
 #if defined(__x86_64__) || defined(__i386__)
 
 #include <l4/util/port_io.h>
+#include <l4/util/splitlog2.h>
 
 enum
 {
@@ -446,16 +447,29 @@ static void set_iobit(unsigned port)
   iobitmap[port / L4_MWORD_BITS] |= (1UL << (port % L4_MWORD_BITS));
 }
 
+static long map_ioport_chunk(l4_addr_t start, l4_addr_t, int log2size)
+{
+  int ret = l4util_ioport_map(sigma0.cap(), start, log2size);
+  if (ret == 0)
+    {
+      unsigned nr_ports = 1U << log2size;
+      for (unsigned i = 0; i < nr_ports; ++i)
+        set_iobit(start + i);
+    }
+
+  return ret;
+}
+
 int res_get_ioport(unsigned port, int order)
 {
   if (order < 0 || order > Log2_num_ioports || port >= Num_ioports)
     return -L4_EINVAL;
 
-  bool map = false;
   unsigned nr_ports = 1U << order;
   if (port + nr_ports > Num_ioports)
     return -L4_EINVAL;
 
+  bool map = false;
   for (unsigned i = 0; i < nr_ports; ++i)
     if (!get_iobit(port + i))
       {
@@ -466,15 +480,7 @@ int res_get_ioport(unsigned port, int order)
   if (!map)
     return 0;
 
-  int res = l4util_ioport_map(sigma0.cap(), port, order);
-  if (res == 0)
-    {
-      for (unsigned i = 0; i < nr_ports; ++i)
-	set_iobit(port + i);
-      return 0;
-    }
-
-  return res;
+  return l4util_splitlog2_hdl(port, port + nr_ports - 1, map_ioport_chunk);
 }
 
 /**
