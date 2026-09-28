@@ -264,6 +264,12 @@ public:
   int cfg_read(Cfg_addr addr, l4_uint32_t *value, Cfg_width) override;
   int cfg_write(Cfg_addr addr, l4_uint32_t value, Cfg_width) override;
 
+  bool valid_cfg_addr(Cfg_addr addr, Cfg_width width) const
+  {
+    return addr.addr() + Hw::Pci::cfg_o_to_size(width)
+           <= static_cast<l4_uint64_t>(_cfg_size.val());
+  }
+
   int int_map(int i) const { return _int_map[i]; }
 
   int pci_enum_dma_reservations(Hw::Pci::If *, Hw::Pci::Dma_requester_id,
@@ -496,6 +502,12 @@ Ecam_pcie_bridge::host_init()
 int
 Ecam_pcie_bridge::cfg_read(Cfg_addr addr, l4_uint32_t *value, Cfg_width width)
 {
+  if (!valid_cfg_addr(addr, width))
+    {
+      *value = ~0U; // behave like non-existing device
+      return 0;
+    }
+
   switch (width)
     {
     case Hw::Pci::Cfg_long:
@@ -523,6 +535,9 @@ Ecam_pcie_bridge::cfg_read(Cfg_addr addr, l4_uint32_t *value, Cfg_width width)
 int
 Ecam_pcie_bridge::cfg_write(Cfg_addr addr, l4_uint32_t value, Cfg_width width)
 {
+  if (!valid_cfg_addr(addr, width))
+    return 0;
+
   d_printf(DBG_ALL,
            "%s: cfg_write addr=%02x:%02x.%x reg=%03x width=%2d-bit value=%0*x\n",
            name(), addr.bus(), addr.dev(), addr.fn(), addr.reg(), 8 << width,
