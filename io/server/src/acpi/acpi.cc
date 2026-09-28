@@ -963,10 +963,19 @@ Hw::Acpi_dev::discover_crs(Hw::Device *host)
     return;
 
   char const *p = (char const *)buf.Pointer;
+  char const *end = p + buf.Length;
   l4_uint32_t res_id = 0x00504341; // ACPx
-  while (p)
+  while (static_cast<size_t>(end - p) >= ACPI_RS_SIZE_NO_DATA)
     {
       ACPI_RESOURCE const *r = (ACPI_RESOURCE const *)p;
+      if (r->Length < ACPI_RS_SIZE_NO_DATA
+          || r->Length > static_cast<size_t>(end - p))
+        {
+          d_printf(DBG_ERR, "error: %s: invalid ACPI resource length: %u\n",
+                   host->name(), r->Length);
+          return;
+        }
+
       ACPI_RESOURCE_DATA const *d = &r->Data;
       unsigned flags = 0;
 
