@@ -276,6 +276,9 @@ private:
 
   void check_mask(Hw::Gpio_chip::Pin_slice const &mask) const
   {
+    if (mask.offset >= nr_pins())
+      throw -L4_ERANGE;
+
     if ((_pins.word_slice(mask.offset) & mask.mask) != mask.mask)
       throw -L4_ERANGE;
   }
@@ -383,6 +386,8 @@ int
 Gpio::multi_get(L4::Ipc::Iostream &ios)
 {
   unsigned offset = read_from<unsigned>(ios);
+  if (offset >= nr_pins())
+    return -L4_ERANGE;
   unsigned data = _hwd->multi_get(offset);
   unsigned mask = _pins.word_slice(offset);
   ios << (unsigned)(data & mask);
