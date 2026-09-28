@@ -36,8 +36,19 @@ Vi::Pci_virtual_dev::cfg_write(l4_uint32_t reg, l4_uint32_t v, Cfg_width order)
 {
   switch (reg & ~3)
     {
-    case 0x4: // status is RO
-      v &= 0x0000ffff << (reg & (3 >> order));
+    case 0x4:
+      // According to the specification, the status register is read-only and
+      // writing `1` to a bit clears it. As the status of a virtual PCI device
+      // is never != 0, we just ignore all writes to it.
+      if (reg >= 0x6)
+        return 0;
+
+      if (reg + (1U << order) > 0x6)
+        {
+          v &= 0xffff;
+          reg = 0x4;
+          order = Hw::Pci::Cfg_short;
+        }
       break;
 
     default:
