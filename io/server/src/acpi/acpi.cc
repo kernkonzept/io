@@ -214,7 +214,7 @@ acpi_gpio_res(l4_uint32_t *id, Hw::Device *host, ACPI_RESOURCE_GPIO const* gpior
       else
         r = std::make_shared<Resource>(flags, pin, pin);
 
-      r->set_id(*id++);
+      r->set_id((*id)++);
       host->add_resource_rq(r);
     }
 }
@@ -276,7 +276,7 @@ acpi_serial_bus_res(l4_uint32_t *id, Hw::Device *host,
   else
     r = std::make_shared<Resource>(flags, adr, adr);
 
-  r->set_id(*id++);
+  r->set_id((*id)++);
   host->add_resource_rq(r);
 
   // Additional information that currently cannot be represented in the
