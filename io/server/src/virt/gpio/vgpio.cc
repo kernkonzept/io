@@ -101,7 +101,7 @@ public:
 
     res = a >> ao;
 
-    unsigned bw = word_index(offset + sizeof(word_type) - 1);
+    unsigned bw = word_index(offset + W_bits - 1);
     if (bw == word_index(offset) || bw >= words())
       return res;
 
