@@ -351,7 +351,8 @@ public:
     Pcix  = 0x07,
     Vndr  = 0x09,
     Pcie  = 0x10,
-    Msi_x = 0x11
+    Msi_x = 0x11,
+    Ea    = 0x14
   };
 
   l4_uint8_t id()

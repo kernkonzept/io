@@ -37,6 +37,9 @@ Vi::Pci_proxy_dev::scan_pci_caps()
       l4_uint16_t cap = _hwf->config().read<l4_uint16_t>(pci_cap);
       switch (cap & 0xff)
         {
+        case Hw::Pci::Cap::Ea:
+          // the BARs of the EA capability are normal virtual BARs
+          break;
         case Hw::Pci::Cap::Pcie:
           is_pci_express = true;
           /* fall through */

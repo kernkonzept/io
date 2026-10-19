@@ -249,5 +249,38 @@ struct Resizable_bar_cap : Capability
   };
 };
 
+struct Ea_cap : Capability
+{
+  enum
+  {
+    /// Flag in the base and max offset word: an upper 32-bit word follows
+    Is_64 = 2,
+  };
+
+  /// Property codes of an entry
+  enum Prop
+  {
+    Prop_mem         = 0x00,
+    Prop_mem_pf      = 0x01,
+    Prop_bridge_io   = 0x07,
+    Prop_mem_unavail = 0xfd,
+  };
+
+  /*
+   * The first word of an entry. It is followed by the base and the max offset
+   * word and by an upper 32-bit word for each of them flagged with `Is_64`.
+   */
+  struct Entry
+  {
+    l4_uint32_t v;
+
+    CXX_BITFIELD_MEMBER( 0,  2, entry_size, v);
+    CXX_BITFIELD_MEMBER( 4,  7, bei,        v);
+    CXX_BITFIELD_MEMBER( 8, 15, prop,       v);
+    CXX_BITFIELD_MEMBER(16, 23, prop2,      v);
+    CXX_BITFIELD_MEMBER(31, 31, enable,     v);
+  };
+};
+
 } }
 

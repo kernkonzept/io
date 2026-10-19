@@ -160,6 +160,8 @@ public:
 private:
   unsigned char _phantomfn_bits = 0;
   std::shared_ptr<Resource> _bars[6];
+  /// BARs given by the Enhanced Allocation capability, one bit per BAR
+  unsigned _ea_bars = 0;
   std::shared_ptr<Resource> _rom;
 
   std::shared_ptr<Transparent_msi> _transp_msi;
@@ -297,7 +299,15 @@ protected:
 
 private:
   int discover_bar(int bar);
+  void discover_ea_bars();
   void discover_expansion_rom();
+  bool is_ea_bar(unsigned bar) const { return _ea_bars & (1U << bar); }
+  /// Whether a BAR resource or the upper half of a 64-bit BAR uses `bar`.
+  bool bar_used(unsigned bar) const
+  {
+    return _bars[bar] || is_ea_bar(bar)
+           || (bar > 0 && _bars[bar - 1] && _bars[bar - 1]->is_64bit());
+  }
 };
 
 Dev *

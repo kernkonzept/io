@@ -312,6 +312,14 @@ Hw::Pci::Dev::recheck_bars(unsigned enable_decoders)
       if (!r)
         continue;
 
+      // the address of an EA BAR is fixed, its BAR register is unused
+      if (is_ea_bar(i))
+        {
+          if (r->disabled())
+            enable_decoders &= ~Hw::Pci::Config::CC_mem;
+          continue;
+        }
+
       if ((bar & 2)
           || (is_io_bar && r->type() != Resource::Io_res)
           || (!is_io_bar && r->type() != Resource::Mmio_res))
@@ -537,6 +545,133 @@ Hw::Pci::Dev::discover_bar(int bar)
   return bar + 1;
 }
 
+/*
+ * Add the BARs of the Enhanced Allocation capability. Their addresses are
+ * fixed, the BAR registers of such a function read as zero.
+ */
+void
+Hw::Pci::Dev::discover_ea_bars()
+{
+  Hw::Pci::Cap ea = find_pci_cap(Hw::Pci::Cap::Ea);
+  if (!ea.is_valid())
+    return;
+
+  unsigned nbars = cfg.nbars();
+  unsigned num = ea.read<l4_uint8_t>(2) & 0x3f;
+  // a type 1 header has one more register before the entries
+  unsigned ofs = cfg.type() == 0 ? 4 : 8;
+  for (unsigned i = 0; i < num; ++i)
+    {
+      Ea_cap::Entry e0{ea.read<l4_uint32_t>(ofs)};
+      unsigned entry = ofs + 4;
+      ofs = entry + e0.entry_size() * 4;
+
+      unsigned bei = e0.bei();
+      unsigned prop = e0.prop();
+      // The primary property codes 0x08 to 0xfc are reserved, the entry then
+      // gives the property in the secondary property code.
+      if (prop > Ea_cap::Prop_bridge_io && prop < Ea_cap::Prop_mem_unavail)
+        prop = e0.prop2();
+
+      if (!e0.enable())
+        continue;
+
+      // only BAR0-5 of memory type are supported
+      if (bei >= nbars || (prop != Ea_cap::Prop_mem && prop != Ea_cap::Prop_mem_pf))
+        {
+          d_printf(DBG_WARN, "warning: %02x:%02x.%x: unsupported EA entry: "
+                   "BEI %u, property 0x%02x\n", bus_nr(), device_nr(),
+                   function_nr(), bei, prop);
+          continue;
+        }
+
+      if (bar_used(bei))
+        {
+          d_printf(DBG_WARN, "warning: %02x:%02x.%x: EA BAR%u is already "
+                   "in use\n", bus_nr(), device_nr(), function_nr(), bei);
+          continue;
+        }
+
+      l4_uint32_t base = ea.read<l4_uint32_t>(entry);
+      l4_uint32_t max = ea.read<l4_uint32_t>(entry + 4);
+      l4_uint64_t start = base & ~3U;
+      l4_uint64_t size = max | 3U;
+      entry += 8;
+      if (base & Ea_cap::Is_64)
+        {
+          start |= l4_uint64_t(ea.read<l4_uint32_t>(entry)) << 32;
+          entry += 4;
+        }
+      if (max & Ea_cap::Is_64)
+        {
+          size |= l4_uint64_t(ea.read<l4_uint32_t>(entry)) << 32;
+          entry += 4;
+        }
+      size += 1;
+
+      if (entry > ofs || start + size <= start)
+        {
+          d_printf(DBG_WARN, "warning: %02x:%02x.%x: malformed EA entry for "
+                   "BAR%u\n", bus_nr(), device_nr(), function_nr(), bei);
+          continue;
+        }
+
+      unsigned flags =  Resource::Mmio_res
+                      | Resource::Mem_type_rw
+                      | Resource::F_size_aligned
+                      | Resource::F_hierarchical;
+      if (prop == Ea_cap::Prop_mem_pf)
+        flags |= Resource::F_prefetchable;
+
+      /*
+       * The 64-bit flags of base and max only tell the layout of the entry.
+       * The virtual BAR is 64-bit if the address does not fit into 32 bits,
+       * it then also takes the next BAR for its upper half.
+       */
+      bool is_64bit = start + size > 0x100000000ULL;
+      if (is_64bit)
+        {
+          if (bei + 1 >= nbars || bar_used(bei + 1))
+            {
+              d_printf(DBG_WARN, "warning: %02x:%02x.%x: no BAR left for the "
+                       "upper half of the 64-bit EA BAR%u\n", bus_nr(),
+                       device_nr(), function_nr(), bei);
+              continue;
+            }
+          flags |= Resource::F_width_64bit;
+        }
+
+      // a virtual BAR needs a size-aligned power of two
+      if ((size & (size - 1)) || (start & (size - 1)))
+        {
+          d_printf(DBG_WARN, "warning: %02x:%02x.%x: EA BAR%u 0x%llx size "
+                   "0x%llx is not a size-aligned power of two\n", bus_nr(),
+                   device_nr(), function_nr(), bei, start, size);
+          flags |= Resource::F_disabled;
+        }
+
+      auto res = std::make_shared<Resource>(flags);
+      // set ID to 'BARx', x == bar
+      res->set_id(0x00524142 + (l4_uint32_t{'0' + bei} << 24));
+      res->start_size(start, size);
+      res->validate();
+      _bars[bei] = res;
+      _ea_bars |= 1U << bei;
+      if (is_64bit)
+        _ea_bars |= 1U << (bei + 1);
+      _host->add_resource_rq(res);
+
+      // the address is fixed, so the parent bridge must contain the BAR
+      if (!res->disabled() && !res->parent())
+        {
+          d_printf(DBG_WARN, "warning: %02x:%02x.%x: EA BAR%u is outside of "
+                   "the parent window\n", bus_nr(), device_nr(),
+                   function_nr(), bei);
+          res->disable();
+        }
+    }
+}
+
 void
 Hw::Pci::Dev::discover_expansion_rom()
 {
@@ -667,6 +802,7 @@ Hw::Pci::Dev::discover_resources(Hw::Device *host)
   for (int bar = 0; bar < bars;)
     bar = discover_bar(bar);
 
+  discover_ea_bars();
   discover_expansion_rom();
   discover_pci_caps();
 
@@ -695,6 +831,15 @@ Hw::Pci::Dev::setup(Hw::Device *)
 
       if (r->empty())
         continue;
+
+      if (is_ea_bar(i))
+        {
+          if (r->disabled())
+            decoders_failed |= Hw::Pci::Config::CC_mem;
+          else
+            decoders_to_enable |= Hw::Pci::Config::CC_mem;
+          continue;
+        }
 
       int reg = Hw::Pci::Config::Bar_0 + i * 4;
       l4_uint64_t s = r->start();
