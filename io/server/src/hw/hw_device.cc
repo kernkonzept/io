@@ -269,11 +269,6 @@ Hw::Device::notify(unsigned type, unsigned event, unsigned value)
 {
   for (auto i = _clients.begin(); i != _clients.end(); ++i)
     (*i)->notify(type, event, value);
-
-  if (_clients.empty())
-    for (auto i = _features.begin(); i != _features.end(); ++i)
-      (*i)->disable_notifications(this);
-
 }
 
 namespace {
