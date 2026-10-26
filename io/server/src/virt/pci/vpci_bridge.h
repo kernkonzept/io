@@ -31,19 +31,16 @@ public:
   public:
     Dev();
 
-    bool empty() const { return !_fns[0]; }
+    /// Is no function of the device in use?
+    bool empty() const;
     void add_fn(Pci_dev *f);
     void sort_fns();
 
     Pci_dev *fn(unsigned f) const { return _fns[f]; }
     void fn(unsigned f, Pci_dev *fn) { _fns[f] = fn; }
-    bool cmp(Pci_dev const *od) const
-    {
-      if (empty())
-        return false;
 
-      return _fns[0]->is_same_device(od);
-    }
+    /// Does `od` belong to the same physical device as our functions?
+    bool cmp(Pci_dev const *od) const;
   };
 
   class Bus
@@ -59,6 +56,14 @@ public:
     Dev *dev(unsigned slot) { return &_devs[slot]; }
 
     void add_fn(Pci_dev *d, int slot = -1);
+
+    /**
+     * Get the highest empty device slot.
+     *
+     * \retval >=0          The slot number.
+     * \retval -L4_ENOSPC   All device slots are in use.
+     */
+    int highest_empty_slot() const;
   };
 
   Pci_bridge() : _free_dev(0), _primary(0), _secondary(0), _subordinate(0) {}

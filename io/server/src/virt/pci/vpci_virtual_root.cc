@@ -267,6 +267,16 @@ Vi::Pci_vroot_id::add_child(std::unique_ptr<Vi::Device> d)
       Vi::Pci_bridge *sw_br = find_bridge(bus_num);
       if (!sw_br)
 	{
+	  int slot = _bus.highest_empty_slot();
+	  if (slot < 0)
+	    {
+	      d_printf(DBG_ERR,
+	               "error: no free PCI slot for a bridge to bus %02x.\n",
+	               bus_num);
+	      d.release();
+	      return;
+	    }
+
 	  auto b = std::make_unique<Vi::Pci_to_pci_bridge>();
 	  sw_br = b.get();
 
@@ -274,7 +284,7 @@ Vi::Pci_vroot_id::add_child(std::unique_ptr<Vi::Device> d)
 	  b->secondary(bus_num);
 	  b->subordinate(bus_num);
 
-	  _bus.dev(31)->fn(0, b->function());
+	  _bus.dev(slot)->fn(0, b->function());
 	  Vi::Device::add_child(std::move(b));
 	}
 

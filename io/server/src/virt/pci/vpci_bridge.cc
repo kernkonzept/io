@@ -15,6 +15,16 @@ Vi::Pci_bridge::Dev::Dev()
   memset(_fns, 0, sizeof(_fns));
 }
 
+bool
+Vi::Pci_bridge::Dev::empty() const
+{
+  for (Pci_dev *f : _fns)
+    if (f)
+      return false;
+
+  return true;
+}
+
 void
 Vi::Pci_bridge::Dev::add_fn(Vi::Pci_dev *f)
 {
@@ -26,6 +36,16 @@ Vi::Pci_bridge::Dev::add_fn(Vi::Pci_dev *f)
           return;
         }
     }
+}
+
+bool
+Vi::Pci_bridge::Dev::cmp(Vi::Pci_dev const *od) const
+{
+  for (Pci_dev *f : _fns)
+    if (f)
+      return f->is_same_device(od);
+
+  return false;
 }
 
 void
@@ -85,6 +105,16 @@ Vi::Pci_bridge::Bus::add_fn(Vi::Pci_dev *pd, int slot)
         _devs[d].add_fn(pd);
         return;
       }
+}
+
+int
+Vi::Pci_bridge::Bus::highest_empty_slot() const
+{
+  for (int d = Devs - 1; d >= 0; --d)
+    if (_devs[d].empty())
+      return d;
+
+  return -L4_ENOSPC;
 }
 
 void
