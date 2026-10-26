@@ -72,6 +72,37 @@ l4vbus_get_device(l4_cap_idx_t vbus, l4vbus_device_handle_t dev,
 }
 
 int
+l4vbus_create_device(l4_cap_idx_t vbus, l4vbus_device_handle_t parent,
+                     enum l4vbus_device_type type, char const *name,
+                     l4vbus_device_handle_t *new_dev)
+{
+  L4::Ipc::Iostream s(l4_utcb());
+  s << parent << l4_uint32_t(L4vbus_vdevice_create_device) << int(type) << name;
+  int err = l4_error(s.call(vbus, L4vbus::Vbus::Protocol));
+  if (err < 0)
+    return err;
+
+  s >> *new_dev;
+  return err;
+}
+
+int
+l4vbus_add_device(l4_cap_idx_t src_vbus, l4vbus_device_handle_t src_dev,
+                  l4_cap_idx_t dst_vbus, l4vbus_device_handle_t dst_parent,
+                  l4vbus_device_handle_t *dst_dev)
+{
+  L4::Ipc::Iostream s(l4_utcb());
+  s << dst_parent << l4_uint32_t(L4vbus_vdevice_add_device) << src_dev
+    << L4::Ipc::make_cap(L4::Cap<void>(src_vbus), L4_CAP_FPAGE_RO).fpage();
+  int err = l4_error(s.call(dst_vbus, L4vbus::Vbus::Protocol));
+  if (err < 0)
+    return err;
+
+  s >> *dst_dev;
+  return err;
+}
+
+int
 l4vbus_get_resource(l4_cap_idx_t vbus, l4vbus_device_handle_t dev,
                     unsigned res_idx, l4vbus_resource_t *res)
 {

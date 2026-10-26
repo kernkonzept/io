@@ -20,6 +20,8 @@ enum L4vbus_vdevice_op
   L4vbus_vdevice_get_hid,
   L4vbus_vdevice_is_compatible,
   L4vbus_vdevice_get,
+  L4vbus_vdevice_create_device,
+  L4vbus_vdevice_add_device,
 };
 
 enum {

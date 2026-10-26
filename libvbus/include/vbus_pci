@@ -25,6 +25,41 @@ namespace L4vbus {
 class Pci_host_bridge : public Device
 {
 public:
+  using Device::add_device;
+
+  /**
+   * Add a copy of a PCI device of another vbus at a fixed PCI address.
+   *
+   * \param      src      The source device. It must be on another vbus that
+   *                      is provided by the same io instance.
+   * \param[out] new_dev  The new device.
+   * \param      addr     PCI address of the new device: device number in
+   *                      bits 7..3 and function number in bits 2..0. The bus
+   *                      number in bits 15..8 must be 0.
+   *
+   * See Device::add_device() for the details.
+   *
+   * \retval 0           Success.
+   * \retval -L4_EPERM   The vbus capability lacks the #L4_CAP_FPAGE_S right.
+   * \retval -L4_EINVAL  The source device is no PCI device, it cannot be
+   *                     copied, `addr` is invalid or this device is no PCI
+   *                     root bridge.
+   * \retval -L4_EEXIST  The device is on the vbus already or `addr` is in
+   *                     use already.
+   * \retval -L4_EBUSY   The resources of the device conflict with resources
+   *                     on the vbus.
+   * \retval -L4_ENODEV  This device or the source device does not exist.
+   */
+  int add_device(Device const &src, Device *new_dev, l4_uint32_t addr) const
+  {
+    l4vbus_device_handle_t h;
+    int ret = l4vbus_pci_add_device(src.bus_cap().cap(), src.dev_handle(),
+                                    _bus.cap(), _dev, addr, &h);
+    if (ret >= 0)
+      *new_dev = Device(_bus, h);
+    return ret;
+  }
+
   /**
    * \brief Read from the vPCI configuration space using the PCI root bridge.
    *

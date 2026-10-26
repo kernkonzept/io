@@ -53,7 +53,22 @@ l4vbus_pci_irq_enable(l4_cap_idx_t vbus, l4vbus_device_handle_t handle,
   return irq;
 }
 
+int L4_CV
+l4vbus_pci_add_device(l4_cap_idx_t src_vbus, l4vbus_device_handle_t src_dev,
+                      l4_cap_idx_t dst_vbus, l4vbus_device_handle_t dst_parent,
+                      l4_uint32_t dst_addr, l4vbus_device_handle_t *dst_dev)
+{
+  L4::Ipc::Iostream s(l4_utcb());
+  l4vbus_device_msg(dst_parent, L4vbus_pciroot_add_device, s);
+  s << src_dev << dst_addr
+    << L4::Ipc::make_cap(L4::Cap<void>(src_vbus), L4_CAP_FPAGE_RO).fpage();
+  int err = l4_error(s.call(dst_vbus, L4vbus::Vbus::Protocol));
+  if (err < 0)
+    return err;
 
+  s >> *dst_dev;
+  return 0;
+}
 
 
 int L4_CV

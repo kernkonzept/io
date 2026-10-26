@@ -11,7 +11,8 @@ enum
 {
   L4vbus_pciroot_cfg_read = L4VBUS_INTERFACE_PCI << L4VBUS_IFACE_SHIFT,
   L4vbus_pciroot_cfg_write,
-  L4vbus_pciroot_cfg_irq_enable
+  L4vbus_pciroot_cfg_irq_enable,
+  L4vbus_pciroot_add_device,
 };
 
 enum

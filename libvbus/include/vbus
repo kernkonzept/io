@@ -223,6 +223,77 @@ public:
   int is_compatible(char const *cid) const
   { return l4vbus_is_compatible(_bus.cap(), _dev, cid); }
 
+  /// Types of devices that can be created with create_device().
+  enum class Type : int
+  {
+    /**
+     * Virtual PCI root bridge that places devices at the next free
+     * slot if not specified otherwise.
+     */
+    Pci_bus = L4VBUS_DEVICE_TYPE_PCI_BUS,
+    /**
+     * Virtual PCI root bridge that places devices at the bus, device and
+     * function number of the physical device if not specified otherwise.
+     */
+    Pci_bus_ident = L4VBUS_DEVICE_TYPE_PCI_BUS_IDENT,
+  };
+
+  /**
+   * Create a new child device.
+   *
+   * \param      type     Type of the new device.
+   * \param      name     Device name (limited to L4VBUS_DEV_NAME_LEN).
+   * \param[out] new_dev  The new device.
+   *
+   * \retval 0           Success.
+   * \retval -L4_EPERM   The vbus capability lacks the #L4_CAP_FPAGE_S right.
+   * \retval -L4_EINVAL  Unknown `type` or the device cannot be a child of
+   *                     this device.
+   * \retval -L4_ENODEV  This device does not exist.
+   */
+  int create_device(Type type, char const *name, Device *new_dev) const
+  {
+    auto t = static_cast<l4vbus_device_type>(type);
+    l4vbus_device_handle_t h;
+    int ret = l4vbus_create_device(_bus.cap(), _dev, t, name, &h);
+    if (ret >= 0)
+      *new_dev = Device(_bus, h);
+    return ret;
+  }
+
+  /**
+   * Add a copy of a device of another vbus as new child of this device.
+   *
+   * \param      src      The source device. It must be on another vbus that
+   *                      is provided by the same io instance.
+   * \param[out] new_dev  The new device.
+   *
+   * The copy has the same resources and restrictions, e.g. the same GPIO
+   * pins, as the source device. Child devices of the source device are not
+   * copied. A device can be added only once to a vbus. Only physical devices
+   * can be copied. Only PCI devices can be added to a PCI root bridge, see
+   * create_device().
+   *
+   * \retval 0           Success.
+   * \retval -L4_EPERM   The vbus capability lacks the #L4_CAP_FPAGE_S right.
+   * \retval -L4_EINVAL  The source device cannot be copied or it cannot be a
+   *                     child of this device.
+   * \retval -L4_EEXIST  The device is on the vbus already.
+   * \retval -L4_EBUSY   The resources of the device conflict with resources
+   *                     on the vbus.
+   * \retval -L4_ENOSPC  There is no free slot on the PCI bus.
+   * \retval -L4_ENODEV  This device or the source device does not exist.
+   */
+  int add_device(Device const &src, Device *new_dev) const
+  {
+    l4vbus_device_handle_t h;
+    int ret = l4vbus_add_device(src.bus_cap().cap(), src.dev_handle(),
+                                _bus.cap(), _dev, &h);
+    if (ret >= 0)
+      *new_dev = Device(_bus, h);
+    return ret;
+  }
+
   /**
    * Test if two devices are the same Vbus device.
    * \return true if the two devices are the same, false else.
