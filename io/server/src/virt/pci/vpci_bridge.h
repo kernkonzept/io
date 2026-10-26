@@ -33,7 +33,14 @@ public:
 
     /// Is no function of the device in use?
     bool empty() const;
-    void add_fn(Pci_dev *f);
+
+    /**
+     * Add a function at the first unused function number.
+     *
+     * \retval >= 0        Function number.
+     * \retval -L4_ENOSPC  All function numbers are in use.
+     */
+    int add_fn(Pci_dev *f);
     void sort_fns();
 
     Pci_dev *fn(unsigned f) const { return _fns[f]; }
@@ -55,7 +62,30 @@ public:
     Dev const *dev(unsigned slot) const { return &_devs[slot]; }
     Dev *dev(unsigned slot) { return &_devs[slot]; }
 
-    void add_fn(Pci_dev *d, int slot = -1);
+    /**
+     * Add a PCI function to the bus.
+     *
+     * The function is added to the device that holds other functions of the
+     * same physical device. Otherwise it is placed into the first empty
+     * device slot.
+     *
+     * \retval 0            Success.
+     * \retval -L4_ENOSPC   No device slot or function number is available.
+     */
+    int add_fn(Pci_dev *d, unsigned *slot, unsigned *fn);
+
+    /**
+     * Add a PCI function at a fixed device slot and function number.
+     *
+     * \retval 0            Success.
+     * \retval -L4_EEXIST   The function number is in use already.
+     */
+    int add_fn_at(Pci_dev *d, unsigned slot, unsigned fn);
+
+    /**
+     * Remove a PCI function from the bus.
+     */
+    void remove_fn_at(unsigned slot, unsigned fn);
 
     /**
      * Get the highest empty device slot.
@@ -89,9 +119,29 @@ public:
   void secondary(unsigned char v) { _secondary = v; }
   void subordinate(unsigned char v) { _subordinate = v; }
   Pci_dev *child_dev(unsigned bus, unsigned char dev, unsigned char fn);
-  void add_child(std::unique_ptr<Device> d) override;
-  void add_child_fixed(std::unique_ptr<Device> d, Pci_dev *vp, unsigned dn,
-                       unsigned fn);
+
+  /**
+   * Add a PCI device to the bus of the bridge.
+   *
+   * \retval 0            Success.
+   * \retval -L4_EINVAL   The device is not a PCI device.
+   * \retval -L4_ENOSPC   The bus is full.
+   */
+  int add_child(std::unique_ptr<Device> d) override;
+
+  /**
+   * Add a PCI device at a fixed device slot and function number.
+   *
+   * \param d   The device.
+   * \param vp  The PCI function of the device.
+   * \param dn  Device slot on the bus of the bridge.
+   * \param fn  Function number.
+   *
+   * \retval 0            Success.
+   * \retval -L4_EEXIST   The function number of the slot is in use already.
+   */
+  int add_child_fixed(std::unique_ptr<Device> d, Pci_dev *vp, unsigned dn,
+                      unsigned fn);
 
   Pci_bridge *find_bridge(unsigned bus);
 

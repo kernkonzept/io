@@ -25,7 +25,7 @@ Vi::Pci_bridge::Dev::empty() const
   return true;
 }
 
-void
+int
 Vi::Pci_bridge::Dev::add_fn(Vi::Pci_dev *f)
 {
   for (unsigned i = 0; i < sizeof(_fns)/sizeof(_fns[0]); ++i)
@@ -33,9 +33,11 @@ Vi::Pci_bridge::Dev::add_fn(Vi::Pci_dev *f)
       if (!_fns[i])
         {
           _fns[i] = f;
-          return;
+          return i;
         }
     }
+
+  return -L4_ENOSPC;
 }
 
 bool
@@ -81,30 +83,46 @@ Vi::Pci_bridge::Dev::sort_fns()
 #endif
 }
 
-void
-Vi::Pci_bridge::Bus::add_fn(Vi::Pci_dev *pd, int slot)
+int
+Vi::Pci_bridge::Bus::add_fn(Vi::Pci_dev *pd, unsigned *slot, unsigned *fn)
 {
-  if (slot >= 0)
-    {
-      _devs[slot].add_fn(pd);
-      _devs[slot].sort_fns();
-      return;
-    }
-
   for (unsigned d = 0; d < Devs && !_devs[d].empty(); ++d)
     if (_devs[d].cmp(pd))
       {
-        _devs[d].add_fn(pd);
-        _devs[d].sort_fns();
-        return;
+        int added_at = _devs[d].add_fn(pd);
+        if (added_at < 0)
+          return added_at;
+
+        *slot = d;
+        *fn = added_at;
+        return 0;
       }
 
   for (unsigned d = 0; d < Devs; ++d)
     if (_devs[d].empty())
       {
-        _devs[d].add_fn(pd);
-        return;
+        *slot = d;
+        *fn = _devs[d].add_fn(pd); // cannot fail
+        return 0;
       }
+
+  return -L4_ENOSPC;
+}
+
+int
+Vi::Pci_bridge::Bus::add_fn_at(Vi::Pci_dev *pd, unsigned slot, unsigned fn)
+{
+  if (_devs[slot].fn(fn))
+    return -L4_EEXIST;
+
+  _devs[slot].fn(fn, pd);
+  return 0;
+}
+
+void
+Vi::Pci_bridge::Bus::remove_fn_at(unsigned slot, unsigned fn)
+{
+  _devs[slot].fn(fn, nullptr);
 }
 
 int
@@ -117,7 +135,7 @@ Vi::Pci_bridge::Bus::highest_empty_slot() const
   return -L4_ENOSPC;
 }
 
-void
+int
 Vi::Pci_bridge::add_child(std::unique_ptr<Vi::Device> d)
 {
   Vi::Pci_dev *vp = d->find_feature<Vi::Pci_dev>();
@@ -127,21 +145,44 @@ Vi::Pci_bridge::add_child(std::unique_ptr<Vi::Device> d)
     {
       d_printf(DBG_ERR, "warning: device %s is not a PCI device! Ignoring.\n",
                d->name());
-      d.release();
-      return;
+      return -L4_EINVAL;
     }
 
-  _bus.add_fn(vp);
-  Vi::Device::add_child(std::move(d));
+  unsigned dn, fn;
+  if (int err = _bus.add_fn(vp, &dn, &fn); err < 0)
+    {
+      d_printf(DBG_ERR, "error: no free PCI slot for device %s.\n", d->name());
+      return err;
+    }
+
+  if (int err = Vi::Device::add_child(std::move(d)); err < 0)
+    {
+      _bus.remove_fn_at(dn, fn);
+      return err;
+    }
+
+  return 0;
 }
 
 
-void
+int
 Vi::Pci_bridge::add_child_fixed(std::unique_ptr<Vi::Device> d, Vi::Pci_dev *vp,
                                 unsigned dn, unsigned fn)
 {
-  _bus.dev(dn)->fn(fn, vp);
-  Vi::Device::add_child(std::move(d));
+  if (int err = _bus.add_fn_at(vp, dn, fn); err < 0)
+    {
+      d_printf(DBG_ERR, "error: PCI slot %02x.%x for device %s is in use.\n",
+               dn, fn, d->name());
+      return err;
+    }
+
+  if (int err = Vi::Device::add_child(std::move(d)); err < 0)
+    {
+      _bus.remove_fn_at(dn, fn);
+      return err;
+    }
+
+  return 0;
 }
 
 

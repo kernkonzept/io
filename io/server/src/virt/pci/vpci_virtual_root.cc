@@ -72,8 +72,22 @@ public:
 class Pci_vroot_id : public Vi::Pci_vroot
 {
 public:
-  void add_child(std::unique_ptr<Vi::Device> d) override;
+  /**
+   * Add a PCI device at the bus, device and function number of the
+   * physical device.
+   *
+   * Devices on a bus other than 0 are placed behind a PCI-to-PCI bridge for
+   * that bus. Virtual PCI devices are placed at the next free slot.
+   *
+   * \retval 0            Success.
+   * \retval -L4_EINVAL   The device is not a PCI device.
+   * \retval -L4_EEXIST   The device and function number is in use already.
+   * \retval -L4_ENOSPC   No free slot is available.
+   */
+  int add_child(std::unique_ptr<Vi::Device> d) override;
 
+private:
+  Vi::Pci_bridge *add_bridge(unsigned bus_num);
 };
 
 }
@@ -236,7 +250,7 @@ Vi::Pci_vroot::Pci_root_feature::dispatch(l4_umword_t, l4_uint32_t func,
 }
 
 
-void
+int
 Vi::Pci_vroot_id::add_child(std::unique_ptr<Vi::Device> d)
 {
   Vi::Pci_dev *vp = d->find_feature<Vi::Pci_dev>();
@@ -246,58 +260,60 @@ Vi::Pci_vroot_id::add_child(std::unique_ptr<Vi::Device> d)
     {
       d_printf(DBG_ERR, "warning: device %s is not a PCI device! Ignoring.\n",
                d->name());
-      d.release();
-      return;
+      return -L4_EINVAL;
     }
 
-  if (Vi::Pci_proxy_dev *proxy = dynamic_cast<Vi::Pci_proxy_dev*>(vp))
+  Vi::Pci_proxy_dev *proxy = dynamic_cast<Vi::Pci_proxy_dev*>(vp);
+  if (!proxy)
+    return Pci_bridge::add_child(std::move(d));
+
+  unsigned dn = proxy->hwf()->device_nr() & (Bus::Devs-1);
+  unsigned fn = proxy->hwf()->function_nr() & (Dev::Fns-1);
+  unsigned bus_num = proxy->hwf()->bus_nr();
+
+  if (bus_num == 0)
+    // MUST be a device on the root PCI bus
+    return add_child_fixed(std::move(d), vp, dn, fn);
+
+  Vi::Pci_bridge *sw_br = find_bridge(bus_num);
+  if (!sw_br)
+    sw_br = add_bridge(bus_num);
+
+  if (!sw_br)
     {
-      unsigned dn = proxy->hwf()->device_nr() & (Bus::Devs-1);
-      unsigned fn = proxy->hwf()->function_nr() & (Dev::Fns-1);
-      unsigned bus_num = proxy->hwf()->bus_nr();
-
-      if (bus_num == 0)
-	{
-	  // MUST be a device on the root PCI bus
-	  _bus.dev(dn)->fn(fn, vp);
-	  Vi::Device::add_child(std::move(d));
-	  return;
-	}
-
-      Vi::Pci_bridge *sw_br = find_bridge(bus_num);
-      if (!sw_br)
-	{
-	  int slot = _bus.highest_empty_slot();
-	  if (slot < 0)
-	    {
-	      d_printf(DBG_ERR,
-	               "error: no free PCI slot for a bridge to bus %02x.\n",
-	               bus_num);
-	      d.release();
-	      return;
-	    }
-
-	  auto b = std::make_unique<Vi::Pci_to_pci_bridge>();
-	  sw_br = b.get();
-
-	  b->primary(0);
-	  b->secondary(bus_num);
-	  b->subordinate(bus_num);
-
-	  _bus.dev(slot)->fn(0, b->function());
-	  Vi::Device::add_child(std::move(b));
-	}
-
-      sw_br->add_child_fixed(std::move(d), vp, dn, fn);
-      return;
+      d_printf(DBG_ERR, "error: no free PCI slot for a bridge to bus %02x.\n",
+               bus_num);
+      return -L4_ENOSPC;
     }
-  else
-    {
-      _bus.add_fn(vp);
-      Vi::Device::add_child(std::move(d));
-    }
+
+  return sw_br->add_child_fixed(std::move(d), vp, dn, fn);
 }
 
+/**
+ * Add a PCI-to-PCI bridge for the secondary bus `bus_num`.
+ *
+ * The bridge is placed at the highest empty device slot of the root bus.
+ *
+ * \return The new bridge or nullptr if there is no empty device slot.
+ */
+Vi::Pci_bridge *
+Vi::Pci_vroot_id::add_bridge(unsigned bus_num)
+{
+  int slot = _bus.highest_empty_slot();
+  if (slot < 0)
+    return nullptr;
+
+  auto b = std::make_unique<Vi::Pci_to_pci_bridge>();
+  Vi::Pci_bridge *bridge = b.get();
+
+  b->primary(0);
+  b->secondary(bus_num);
+  b->subordinate(bus_num);
+
+  _bus.add_fn_at(b->function(), slot, 0);
+  Vi::Device::add_child(std::move(b));
+  return bridge;
+}
 
 
 static Vi::Dev_factory_t<Vi::Pci_vroot> __pci_root_factory("PCI_bus");

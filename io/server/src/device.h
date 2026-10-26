@@ -78,8 +78,12 @@ private:
    *
    * \param d     Child device, \a self takes ownership of it
    * \param self  Parent device
+   *
+   * \retval 0           Success.
+   * \retval -L4_EINVAL  The device already has a parent. It stays a child of
+   *                     that parent.
    */
-  void add_child(std::unique_ptr<D> d, D *self)
+  int add_child(std::unique_ptr<D> d, D *self)
   {
     if (d->parent())
       {
@@ -87,7 +91,7 @@ private:
                   d->name());
          // The device is owned by its parent already.
          d.release();
-         return;
+         return -L4_EINVAL;
       }
 
     for (iterator i = iterator(0, d.get(), L4VBUS_MAX_DEPTH); i != iterator();
@@ -100,6 +104,7 @@ private:
       _children.back()->add_sibling(d.get());
 
     _children.push_back(std::move(d));
+    return 0;
   }
 
   void set_depth(int d) { _depth = d; }
@@ -241,8 +246,18 @@ public:
     return 0;
   }
 
-  virtual void add_child(std::unique_ptr<D> c)
-  { _dt.add_child(std::move(c), static_cast<D*>(this)); }
+  /**
+   * Add a child device.
+   *
+   * \param c  Child device. The device takes ownership of it. If the child
+   *           cannot be added, it is destroyed, unless it is owned by
+   *           another parent already.
+   *
+   * \retval 0    Success.
+   * \retval <0   Error. See the implementations for possible errors.
+   */
+  virtual int add_child(std::unique_ptr<D> c)
+  { return _dt.add_child(std::move(c), static_cast<D*>(this)); }
   virtual ~Device_tree_mixin() {}
 
 private:
