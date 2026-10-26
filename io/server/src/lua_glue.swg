@@ -36,6 +36,7 @@ void dump_devs(Device *d);
 %ignore Resource::end;
 %ignore Resource::set_empty;
 %ignore Resource::lt_compare;
+%ignore Resource::revoke_resource;
 %ignore Mmio_data_space::alloc_ram;
 
 

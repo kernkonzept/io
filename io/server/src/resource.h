@@ -337,6 +337,20 @@ public:
     return res_map_iomem(start(), size());
   }
 
+  /**
+   * Revoke the mappings of the resource that other spaces obtained from io.
+   * The mapping of io itself stays intact.
+   */
+  virtual void revoke_resource() const
+  {
+    switch (type())
+      {
+      case Mmio_res: res_revoke_iomem(start(), size()); break;
+      case Io_res:   res_revoke_ioport(start(), size()); break;
+      default:       break;
+      }
+  }
+
   virtual l4vbus_device_handle_t provider_device_handle() const
   { return ~0; }
 };
@@ -378,5 +392,11 @@ public:
   l4_addr_t map_iomem() const override
   {
     return _r.get();
+  }
+
+  void revoke_resource() const override
+  {
+    if (_r.is_valid())
+      res_unmap_from_clients(_r.get(), l4_round_page(_r.get() + size()) - 1);
   }
 };

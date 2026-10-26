@@ -241,6 +241,7 @@ Vi::System_bus::~System_bus() noexcept
   // Destroy the devices of the bus first, while the bus is still intact.
   destroy_children();
   registry->unregister_obj(this);
+  revoke_mappings();
   reset_dma_domains();
 }
 
@@ -462,6 +463,22 @@ Vi::System_bus::assign_dma_domain(L4::Ipc::Iostream &ios)
 
   return is_bind ? d->set_dma_space(std::move(dma_space), this)
                  : d->clear_dma_space(this);
+}
+
+/**
+ * Revoke the MMIO and I/O port mappings that clients obtained through this
+ * vbus.
+ *
+ * The MMIO mappings of io are shared by all virtual buses. So the mappings of
+ * the same region obtained through other virtual buses are revoked as well.
+ * Their clients just fault them in again. This is not possible for I/O ports,
+ * though. Thus, only a single vbus client shall use the I/O ports of a device.
+ */
+void
+Vi::System_bus::revoke_mappings() const
+{
+  for (auto const &r : _resources)
+    r->revoke_resource();
 }
 
 void
