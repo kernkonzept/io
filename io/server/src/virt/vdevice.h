@@ -138,6 +138,15 @@ public:
   virtual std::unique_ptr<Device> clone() const
   { return nullptr; }
 
+  /**
+   * Get the hardware device that is accessed through this device.
+   *
+   * \return The hardware device or nullptr if this device does not give
+   *         access to a hardware device.
+   */
+  virtual Hw::Device *hw_device() const
+  { return nullptr; }
+
   Device() : _name("(noname)") {}
 
   void dump(int indent) const override;

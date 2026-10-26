@@ -20,6 +20,7 @@ public:
   ~Proxy_dev();
 
   std::unique_ptr<Device> clone() const override;
+  Hw::Device *hw_device() const override { return _hwd; }
 
   char const *type_name() const override
   { return "proxy device"; }

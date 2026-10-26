@@ -165,6 +165,8 @@ public:
     return copy;
   }
 
+  Hw::Device *hw_device() const override { return _hw_dev; }
+
   int add_filter(cxx::String const &tag, cxx::String const &) override
   {
     if (tag != "pins")
