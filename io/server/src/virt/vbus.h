@@ -31,6 +31,8 @@ class Sw_icu;
 struct Vbus_event_source : L4Re::Util::Event_svr<Vbus_event_source>
 {
   typedef L4Re::Util::Event_buffer::Event Event;
+
+  L4Re::Util::Unique_del_cap<L4Re::Dataspace> buffer_ds;
   L4Re::Util::Event_buffer buffer;
   std::mutex lock;
 
@@ -43,6 +45,7 @@ struct Vbus_event_source : L4Re::Util::Event_svr<Vbus_event_source>
   virtual L4::Epiface::Server_iface *server_iface() const = 0;
 
   Vbus_event_source();
+  ~Vbus_event_source();
 
   bool put(Event const &ev, bool trigger = true)
   {

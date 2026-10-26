@@ -835,8 +835,8 @@ Vi::System_bus::Vbus_feature::dispatch(l4_umword_t, l4_uint32_t func,
 
 Vi::Vbus_event_source::Vbus_event_source()
 {
-  auto buffer_ds = L4Re::chkcap(L4Re::Util::make_unique_cap<L4Re::Dataspace>(),
-                                "allocate event-buffer data-space capability");
+  buffer_ds = L4Re::chkcap(L4Re::Util::make_unique_del_cap<L4Re::Dataspace>(),
+                           "allocate event-buffer data-space capability");
 
   L4Re::chksys(L4Re::Env::env()->mem_alloc()->alloc(L4_PAGESIZE,
                                                     buffer_ds.get()),
@@ -845,7 +845,12 @@ Vi::Vbus_event_source::Vbus_event_source()
   L4Re::chksys(buffer.attach(buffer_ds.get(), L4Re::Env::env()->rm()),
                "attach event-buffer data-space");
 
-  _ds = buffer_ds.release();
+  _ds = buffer_ds.get();
+}
+
+Vi::Vbus_event_source::~Vbus_event_source()
+{
+  buffer.detach(L4Re::Env::env()->rm());
 }
 
 Io_irq_pin::Msi_src *
