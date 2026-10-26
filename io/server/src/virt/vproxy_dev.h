@@ -19,6 +19,8 @@ public:
   explicit Proxy_dev(Hw::Device *d);
   ~Proxy_dev();
 
+  std::unique_ptr<Device> clone() const override;
+
   char const *type_name() const override
   { return "proxy device"; }
 
@@ -43,6 +45,8 @@ public:
   { return _hwd->get_event_infos(); }
 
 private:
+  Proxy_dev(Hw::Device *d, Resource_list const &resources);
+
   Hw::Device *_hwd;
 };
 

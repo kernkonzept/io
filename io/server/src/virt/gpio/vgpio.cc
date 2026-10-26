@@ -151,6 +151,20 @@ public:
   ~Gpio()
   { _hw_dev->remove_client(this); }
 
+  std::unique_ptr<Vi::Device> clone() const override
+  {
+    auto copy = std::make_unique<Gpio>(_hw_dev);
+    copy->name(name());
+    for (auto const &r : copy_resources())
+      copy->add_resource(r);
+
+    // Copy the pin filter.
+    for (unsigned pin = 0; pin < nr_pins(); ++pin)
+      copy->_pins.bit(pin, _pins[pin]);
+
+    return copy;
+  }
+
   int add_filter(cxx::String const &tag, cxx::String const &) override
   {
     if (tag != "pins")
@@ -458,6 +472,8 @@ public:
   { set_id(hr->id()); }
 
   Hw::Gpio_resource *hwr() const { return _hwr.get(); }
+  std::shared_ptr<Hw::Gpio_resource> const &hw_resource() const
+  { return _hwr; }
 
   void set_provider(Gpio *provider)
   { _provider = provider; }

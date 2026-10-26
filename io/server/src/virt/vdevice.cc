@@ -12,6 +12,7 @@
 #include <cstdio>
 
 #include "device.h"
+#include "vbus_factory.h"
 #include <l4/vbus/vbus_types.h>
 #include <l4/re/error_helper>
 
@@ -72,6 +73,19 @@ Vi::Device::get_device_info() const
     inf.flags |= L4VBUS_DEVICE_F_CHILDREN;
 
   return inf;
+}
+
+Resource_list
+Vi::Device::copy_resources() const
+{
+  Resource_list copies;
+  for (auto const &r : *resources())
+    {
+      std::shared_ptr<Resource> c = Resource_factory::match(r);
+      copies.push_back(c ? c : r);
+    }
+
+  return copies;
 }
 
 Io_irq_pin::Msi_src *

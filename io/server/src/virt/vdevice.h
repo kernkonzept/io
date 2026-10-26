@@ -20,6 +20,7 @@
 
 namespace Hw {
 class Dev_feature;
+class Device;
 }
 
 class Resource;
@@ -125,6 +126,18 @@ public:
 
   virtual Io_irq_pin::Msi_src *find_msi_src(Msi_src_info si);
 
+  /**
+   * Create a copy of this device for another vbus.
+   *
+   * The copy has the same name, resources and filters as this device. Its
+   * features are created anew because they hold state of the vbus. Child
+   * devices are not copied.
+   *
+   * \return The copy or nullptr if this kind of device cannot be copied.
+   */
+  virtual std::unique_ptr<Device> clone() const
+  { return nullptr; }
+
   Device() : _name("(noname)") {}
 
   void dump(int indent) const override;
@@ -136,6 +149,15 @@ public:
   l4vbus_resource_t get_resource_info(unsigned index) const;
 
 protected:
+  /**
+   * Copy the resources of this device for a copy of this device.
+   *
+   * Virtual resources that wrap a hardware resource hold state of the vbus,
+   * e.g. the virtual IRQ number of an MSI. They are created anew by the
+   * Resource_factory. All other resources are shared.
+   */
+  Resource_list copy_resources() const;
+
   Device *get_root()
   {
     Device *d;

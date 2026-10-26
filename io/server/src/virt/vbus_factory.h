@@ -33,6 +33,13 @@ protected:
   : Type_matcher<Feature_factory, std::shared_ptr<Vi::Dev_feature>>(type) {}
 };
 
+/**
+ * Factory for virtual resources.
+ *
+ * Matches a hardware resource and wraps it into a virtual resource. Also
+ * matches such a virtual resource and wraps its hardware resource anew for a
+ * copy of the virtual device on another vbus.
+ */
 class Resource_factory
 : public Type_matcher<Resource_factory, std::shared_ptr<Resource>>
 {
@@ -102,6 +109,11 @@ public:
   {
     if (auto h = std::dynamic_pointer_cast<HW>(r))
       return std::make_shared<VI>(h);
+
+    // The virtual resource holds state of its vbus. So a copy of the virtual
+    // device on another vbus gets a new wrapper of the hardware resource.
+    if (auto v = std::dynamic_pointer_cast<VI>(r))
+      return std::make_shared<VI>(v->hw_resource());
 
     return nullptr;
   }

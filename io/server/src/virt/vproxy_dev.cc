@@ -8,20 +8,14 @@
 #include "vproxy_dev.h"
 #include "vbus_factory.h"
 
-Vi::Proxy_dev::Proxy_dev(Hw::Device *d)
-: _hwd(d)
-{
-  d->add_client(this);
-  // suck features from real dev
-  for (auto const &i: *d->features())
-    {
-      std::shared_ptr<Vi::Dev_feature> vf = Vi::Feature_factory::match(i);
-      if (vf)
-        add_feature(vf);
-    }
+namespace {
 
-  // suck resources from our real dev
-  for (auto i: *d->resources())
+/// Get the resources of a hardware device for a virtual device.
+Resource_list
+virtual_resources(Hw::Device const *d)
+{
+  Resource_list resources;
+  for (auto const &i: *d->resources())
     {
       if (!i)
         continue;
@@ -33,13 +27,47 @@ Vi::Proxy_dev::Proxy_dev(Hw::Device *d)
       if (!vr)
         vr = i;
 
-      add_resource(vr);
+      resources.push_back(vr);
     }
+
+  return resources;
+}
+
+}
+
+Vi::Proxy_dev::Proxy_dev(Hw::Device *d)
+: Proxy_dev(d, virtual_resources(d))
+{}
+
+Vi::Proxy_dev::Proxy_dev(Hw::Device *d, Resource_list const &resources)
+: _hwd(d)
+{
+  d->add_client(this);
+  // suck features from real dev
+  for (auto const &i: *d->features())
+    {
+      std::shared_ptr<Vi::Dev_feature> vf = Vi::Feature_factory::match(i);
+      if (vf)
+        add_feature(vf);
+    }
+
+  for (auto const &r: resources)
+    add_resource(r);
 }
 
 Vi::Proxy_dev::~Proxy_dev()
 {
   _hwd->remove_client(this);
+}
+
+std::unique_ptr<Vi::Device>
+Vi::Proxy_dev::clone() const
+{
+  // The features hold state of the vbus, e.g. the virtual PCI config space.
+  // So the copy gets new features from the hardware device.
+  std::unique_ptr<Proxy_dev> copy(new Proxy_dev(_hwd, copy_resources()));
+  copy->name(name());
+  return copy;
 }
 
 namespace {
