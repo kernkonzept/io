@@ -33,10 +33,9 @@ Vi::System_bus::Root_resource_factory::Factory_list
 
 namespace {
 
-class Root_irq_rs : public Resource_space
+class Root_irq_rs : public Vi::System_bus::Root_bus_rs
 {
 private:
-  Vi::System_bus *_bus;
   Vi::Sw_icu *_icu;
 
   /// Create the virtual ICU as child device of the bus.
@@ -49,7 +48,7 @@ private:
 
 public:
   Root_irq_rs(Vi::System_bus *bus)
-    : Resource_space(), _bus(bus)
+    : Root_bus_rs(bus)
   {
     create_icu();
     _bus->sw_icu(_icu);
@@ -82,7 +81,7 @@ public:
       child->dump();
 
     _icu->add_irqs(child.get());
-    return _bus->add_resource_to_bus(child);
+    return add_resource_to_bus(child);
   };
 
   bool alloc(Resource *parent, Device *,
@@ -117,7 +116,7 @@ public:
         msi->hw_msi()->dump(4);
       }
 
-    return _bus->add_resource_to_bus(msi);
+    return add_resource_to_bus(msi);
   }
 
   void assign(Resource *, std::shared_ptr<Resource> const &) override
@@ -132,13 +131,10 @@ public:
   }
 };
 
-class Root_x_rs : public Resource_space
+class Root_x_rs : public Vi::System_bus::Root_bus_rs
 {
-private:
-  Vi::System_bus *_bus;
-
 public:
-  Root_x_rs(Vi::System_bus *bus) : Resource_space(), _bus(bus)
+  Root_x_rs(Vi::System_bus *bus) : Root_bus_rs(bus)
   {}
 
   char const *res_type_name() const override
@@ -157,7 +153,7 @@ public:
       return false;
 
 
-    return _bus->add_resource_to_bus(child);
+    return add_resource_to_bus(child);
   }
 
   bool alloc(Resource *, Device *, std::shared_ptr<Resource> const &, Device *,
@@ -176,13 +172,10 @@ public:
   }
 };
 
-class Root_dma_domain_rs : public Resource_space
+class Root_dma_domain_rs : public Vi::System_bus::Root_bus_rs
 {
-private:
-  Vi::System_bus *_bus;
-
 public:
-  Root_dma_domain_rs(Vi::System_bus *bus) : Resource_space(), _bus(bus)
+  Root_dma_domain_rs(Vi::System_bus *bus) : Root_bus_rs(bus)
   {}
 
   char const *res_type_name() const override
@@ -190,7 +183,7 @@ public:
 
   bool request(Resource *, Device *, std::shared_ptr<Resource> const &child,
                Device *) override
-  { return _bus->add_resource_to_bus(child); }
+  { return add_resource_to_bus(child); }
 
   bool alloc(Resource *, Device *, std::shared_ptr<Resource> const &, Device *,
              bool) override
@@ -246,17 +239,23 @@ Vi::System_bus::~System_bus() noexcept
 }
 
 /**
- * \brief Add the region described by \a r to the VBUS resources.
+ * Add the region described by `r` to the resource set `rs`.
  *
- * Adds the resource to the resources available through this V-BUS.
- * This also supports overlapping resources by merging them together.
+ * Overlapping regions are merged. This is only possible if they are of the
+ * same kind and if the new region either is fully included in an existing
+ * region or fully includes all overlapping regions.
  */
 bool
-Vi::System_bus::add_resource_to_bus(std::shared_ptr<Resource> const &r)
+Vi::System_bus::add_resource_to_set(Resource_set *rs,
+                                    std::shared_ptr<Resource> const &r)
 {
-  if (_resources.count(r) == 0)
+  auto lower = rs->lower_bound(r);
+  auto upper = rs->upper_bound(r);
+
+  // no overlapping resource
+  if (lower == upper)
     {
-      _resources.insert(r);
+      rs->insert(r);
       return true;
     }
 
@@ -265,7 +264,6 @@ Vi::System_bus::add_resource_to_bus(std::shared_ptr<Resource> const &r)
     { return typeid(*rp) == typeid(*other); };
 
   // at least one overlapping resource entry found
-  auto lower = _resources.lower_bound(r);
   Resource const *l = lower->get();
   if (!is_typeof_r(l))
     {
@@ -282,7 +280,6 @@ Vi::System_bus::add_resource_to_bus(std::shared_ptr<Resource> const &r)
     // already fully included
     return true;
 
-  auto upper = _resources.upper_bound(r);
   for (auto it = lower; it != upper; ++it)
     {
       Resource const *i = it->get();
@@ -301,9 +298,21 @@ Vi::System_bus::add_resource_to_bus(std::shared_ptr<Resource> const &r)
     }
 
   // r is a superset of [lower, upper); replace existing elements with r
-  _resources.erase(lower, upper);
-  _resources.insert(r);
+  rs->erase(lower, upper);
+  rs->insert(r);
   return true;
+}
+
+/**
+ * Add the region described by `r` to the VBUS resources.
+ *
+ * Adds the resource to the resources available through this V-BUS.
+ * This also supports overlapping resources by merging them together.
+ */
+bool
+Vi::System_bus::add_resource_to_bus(std::shared_ptr<Resource> const &r)
+{
+  return add_resource_to_set(&_resources, r);
 }
 
 bool
@@ -958,7 +967,94 @@ Vi::System_bus::finalize()
 {
   request_child_resources();
   allocate_pending_child_resources();
+  assign_device_handles();
+}
 
+/**
+ * Check if the resources of a new device fit into the vbus.
+ *
+ * Resources cannot be removed from a vbus. Thus the resources of a device
+ * that is added at runtime must be checked before the device is added to the
+ * vbus. The resources of the device and of its children must neither conflict
+ * with the resources on the vbus nor with each other.
+ *
+ * \param dev  The new device. It is not part of the vbus yet.
+ */
+bool
+Vi::System_bus::resources_fit(Device const *dev) const
+{
+  /*
+   * Only resources that are requested from a Root_bus_rs end up in the vbus
+   * resource set. Others, e.g. GPIOs, are handled by their own root resource
+   * space. Virtual devices do not provide resources, so all requests of the
+   * new device reach the root resources of the vbus. The lookup follows
+   * Device::request_child_resource().
+   */
+  auto is_bus_resource = [this](Resource *r)
+    {
+      for (bool exact : {true, false})
+        for (auto const &br : *resources())
+          {
+            if (!br || br->disabled() || !br->provided()
+                || !br->compatible(r, exact))
+              continue;
+
+            return dynamic_cast<Root_bus_rs *>(br->provided()) != nullptr;
+          }
+
+      return false;
+    };
+
+  // The resources of the device may also conflict with each other.
+  Resource_set rs = _resources;
+  auto fits = [&](Device const *d)
+    {
+      for (auto const &r : *d->resources())
+        {
+          if (!r || r->empty() || r->disabled() || !is_bus_resource(r.get()))
+            continue;
+
+          if (!add_resource_to_set(&rs, r))
+            return false;
+        }
+
+      return true;
+    };
+
+  if (!fits(dev))
+    return false;
+
+  for (auto d = dev->begin(L4VBUS_MAX_DEPTH); d != dev->end(); ++d)
+    if (!fits(*d))
+      return false;
+
+  return true;
+}
+
+/**
+ * Make a device usable that was added to the vbus at runtime.
+ *
+ * Requests the resources of the device and allocates its MSIs. Assigns a
+ * handle to the device and to all devices that were created on the way, e.g.
+ * GPIO controllers.
+ *
+ * \param dev  The new device. It is part of the vbus already.
+ *
+ * \pre The resources of the device fit into the vbus, see resources_fit().
+ */
+void
+Vi::System_bus::attach_device(Device *dev)
+{
+  dev->request_resources();
+  dev->request_child_resources();
+  dev->allocate_pending_resources();
+  assign_device_handles();
+}
+
+/// Assign a handle to all devices of the vbus that do not have one yet.
+void
+Vi::System_bus::assign_device_handles()
+{
   for (auto d = begin(L4VBUS_MAX_DEPTH); d != end(); ++d)
     if (d->handle() < 0)
       {

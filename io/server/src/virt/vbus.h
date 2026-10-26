@@ -86,6 +86,23 @@ public:
     static Factory_list _factories;
   };
 
+  /**
+   * Root resource space that adds the requested resources to the vbus.
+   *
+   * Only these resource spaces can add resources to the vbus resource set.
+   * resources_fit() relies on this to know which resources to check.
+   */
+  class Root_bus_rs : public Resource_space
+  {
+  protected:
+    explicit Root_bus_rs(System_bus *bus) : _bus(bus) {}
+
+    bool add_resource_to_bus(std::shared_ptr<Resource> const &r)
+    { return _bus->add_resource_to_bus(r); }
+
+    System_bus *_bus;
+  };
+
   // template to create a factory for root objects of type
   // \a TYPE.
   template< unsigned TYPE, typename RS >
@@ -132,11 +149,13 @@ public:
   ~System_bus() noexcept;
 
   void dump_resources() const;
-  bool add_resource_to_bus(std::shared_ptr<Resource> const &r);
   Resource_set const *resource_set() const { return &_resources; }
   Sw_icu *sw_icu() const { return _sw_icu; }
   void sw_icu(Sw_icu *icu) { _sw_icu = icu; }
   void finalize();
+
+  bool resources_fit(Device const *dev) const;
+  void attach_device(Device *dev);
 
   char const *inhibitor_name() const override
   { return Device::name(); }
@@ -267,6 +286,11 @@ private:
   int rpc_device_get(Device *dev, L4::Ipc::Iostream &ios) const;
 
   int dispatch_generic(L4vbus::Vbus::Rights obj, Device *dev, l4_uint32_t func, L4::Ipc::Iostream &ios);
+
+  void assign_device_handles();
+  bool add_resource_to_bus(std::shared_ptr<Resource> const &r);
+  static bool add_resource_to_set(Resource_set *rs,
+                                  std::shared_ptr<Resource> const &r);
 
   Resource_set _resources;
   Sw_icu *_sw_icu;
