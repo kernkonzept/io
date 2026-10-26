@@ -17,6 +17,7 @@
 #include <cerrno>
 
 #include <functional>
+#include <mutex>
 #include <string>
 #include <vector>
 #include <l4/cxx/unique_ptr>
@@ -292,6 +293,14 @@ private:
   Cid_list _cid;
 
   Feature_list _features;
+  /**
+   * Protects `_clients` against concurrent modification while notify()
+   * iterates it.
+   *
+   * Clients are only added and removed by the main thread. Notifications may
+   * be sent from other threads, e.g. the ACPI notification handlers.
+   */
+  std::mutex _clients_lock;
   Device_client::Client_list _clients;
   cxx::unique_ptr<Io::Event_source_infos> _event_source_infos;
   /// The DMA domain to be used for this device itself.

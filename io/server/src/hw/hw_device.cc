@@ -243,12 +243,21 @@ Hw::Device::check_conflicts() const
       }
 }
 
+// The notifications of the features must be enabled and disabled without
+// holding `_clients_lock`. Disabling an ACPI notification handler waits for
+// running handlers, which call notify() and thus need the lock.
+
 void
 Hw::Device::add_client(Hw::Device_client *client)
 {
-  bool first = _clients.empty();
-  _clients.push_front(client);
-  ++_ref_cnt;
+  bool first;
+    {
+      std::lock_guard<std::mutex> guard(_clients_lock);
+      first = _clients.empty();
+      _clients.push_front(client);
+      ++_ref_cnt;
+    }
+
   if (first)
     for (auto i = _features.begin(); i != _features.end(); ++i)
       (*i)->enable_notifications(this);
@@ -257,9 +266,15 @@ Hw::Device::add_client(Hw::Device_client *client)
 void
 Hw::Device::remove_client(Hw::Device_client *client)
 {
-  _clients.remove(client);
-  --_ref_cnt;
-  if (_clients.empty())
+  bool last;
+    {
+      std::lock_guard<std::mutex> guard(_clients_lock);
+      _clients.remove(client);
+      --_ref_cnt;
+      last = _clients.empty();
+    }
+
+  if (last)
     for (auto i = _features.begin(); i != _features.end(); ++i)
       (*i)->disable_notifications(this);
 }
@@ -267,6 +282,7 @@ Hw::Device::remove_client(Hw::Device_client *client)
 void
 Hw::Device::notify(unsigned type, unsigned event, unsigned value)
 {
+  std::lock_guard<std::mutex> guard(_clients_lock);
   for (auto i = _clients.begin(); i != _clients.end(); ++i)
     (*i)->notify(type, event, value);
 }
