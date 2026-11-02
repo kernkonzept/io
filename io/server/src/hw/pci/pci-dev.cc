@@ -685,6 +685,8 @@ Hw::Pci::Dev::setup(Hw::Device *)
 {
   auto c = config();
   unsigned decoders_to_enable = 0;
+  // decoders of BARs that could not be set up
+  unsigned decoders_failed = 0;
   for (unsigned i = 0; i < sizeof(_bars)/sizeof(_bars[0]); ++i)
     {
       Resource *r = bar(i);
@@ -714,7 +716,7 @@ Hw::Pci::Dev::setup(Hw::Device *)
         decoders_to_enable |= decoder;
       else
         {
-          decoders_to_enable &= ~decoder;
+          decoders_failed |= decoder;
           d_printf(DBG_ERR, "ERROR: could not set PCI BAR %d\n", i);
         }
 
@@ -723,6 +725,7 @@ Hw::Pci::Dev::setup(Hw::Device *)
                bus_nr(), device_nr(), function_nr(), i, v);
     }
 
+  decoders_to_enable &= ~decoders_failed;
   if (decoders_to_enable)
     {
       l4_uint16_t v = c.read<l4_uint16_t>(Hw::Pci::Config::Command);
