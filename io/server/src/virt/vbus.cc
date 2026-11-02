@@ -963,13 +963,27 @@ Vi::System_bus::inhibitor_signal(l4_umword_t id)
 }
 
 /**
- * Assign handles to a device that was added to the vbus.
+ * Make a device usable that was added to the vbus.
+ *
+ * Assign device handles and allocate resources. The resources of a device that
+ * is added at runtime must fit into the vbus, see resources_fit(). During
+ * configuration, conflicting resources are only reported.
+ */
+void
+Vi::System_bus::device_added(Device *dev)
+{
+  assign_handles(dev);
+  attach_device(dev);
+}
+
+/**
+ * Assign handles to `dev` and its child devices that do not have one yet.
  *
  * Handles are assigned in depth-first order to the device and all of its
  * child devices that do not have a handle yet.
  */
 void
-Vi::System_bus::device_added(Device *dev)
+Vi::System_bus::assign_handles(Device *dev)
 {
   if (dev->depth() > L4VBUS_MAX_DEPTH)
     return;
@@ -1056,18 +1070,10 @@ Vi::System_bus::resources_fit(Device const *dev) const
 }
 
 /**
- * Make a device usable that was added to the vbus.
+ * Request the resources of a device and its child devices and allocate their
+ * MSIs.
  *
- * Requests the resources of the device and its child devices and allocates
- * their MSIs. At startup, this is called once for the whole vbus after it
- * has been configured. Devices that are added at runtime need the same
- * treatment for themselves.
- *
- * \param dev  The new device or the vbus itself. It is part of the vbus
- *             already.
- *
- * \pre For a device that is added at runtime, the resources of the device
- *      fit into the vbus, see resources_fit().
+ * \param dev  The new device. It is part of the vbus already.
  */
 void
 Vi::System_bus::attach_device(Device *dev)

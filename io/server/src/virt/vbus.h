@@ -154,7 +154,6 @@ public:
   void sw_icu(Sw_icu *icu) { _sw_icu = icu; }
 
   bool resources_fit(Device const *dev) const;
-  void attach_device(Device *dev);
 
   char const *inhibitor_name() const override
   { return Device::name(); }
@@ -288,7 +287,9 @@ private:
 
   int dispatch_generic(L4vbus::Vbus::Rights obj, Device *dev, l4_uint32_t func, L4::Ipc::Iostream &ios);
 
+  void assign_handles(Device *dev);
   void assign_handle(Device *dev);
+  void attach_device(Device *dev);
   bool add_resource_to_bus(std::shared_ptr<Resource> const &r);
   static bool add_resource_to_set(Resource_set *rs,
                                   std::shared_ptr<Resource> const &r);

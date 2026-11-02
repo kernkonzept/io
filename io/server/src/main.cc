@@ -179,7 +179,6 @@ int add_vbus(Vi::Device *dev)
     }
 
 
-  b->attach_device(b);
   f->add_vbus(b);
 
   if (dlevel(DBG_DEBUG2))
