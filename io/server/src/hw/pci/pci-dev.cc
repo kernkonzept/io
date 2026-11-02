@@ -74,16 +74,16 @@ Hw::Pci::Config_cache::fill(l4_uint32_t _vendor_device,
     {
     case 0:
       subsys_ids = c.read<l4_uint32_t>(Hw::Pci::Config::Subsys_vendor);
-      cap_list = 0x34;
+      cap_list = Hw::Pci::Config::Capability_ptr;
       break;
 
     case 1: // PCI-PCI bridge
-      cap_list = 0x34;
+      cap_list = Hw::Pci::Config::Capability_ptr;
       break;
 
     case 2: // PCI-CardBus bridge
-      subsys_ids = c.read<l4_uint32_t>(0x40);
-      cap_list = 0x14;
+      subsys_ids = c.read<l4_uint32_t>(Hw::Pci::Config::Cb_subsystem_vendor);
+      cap_list = Hw::Pci::Config::Cb_capability_ptr;
       break;
     }
 
@@ -690,7 +690,7 @@ Hw::Pci::Dev::setup(Hw::Device *)
       if (r->empty())
         continue;
 
-      int reg = 0x10 + i * 4;
+      int reg = Hw::Pci::Config::Bar_0 + i * 4;
       l4_uint64_t s = r->start();
       l4_uint16_t cmd = disable_decoders();
       c.write<l4_uint32_t>(reg, s);

@@ -178,10 +178,11 @@ Hw::Pci::Bridge::setup_children(Hw::Device *)
       if (0)
         printf("%08x: set mmio to %08x\n", host()->adr(), v);
       if (0)
-        printf("%08x: mmio =      %08x\n", host()->adr(), c.read<l4_uint32_t>(0x20));
+        printf("%08x: mmio =      %08x\n", host()->adr(),
+               c.read<l4_uint32_t>(Hw::Pci::Config::Mem_base));
 
       c.write<l4_uint16_t>(Hw::Pci::Config::Command,
-                           c.read<l4_uint16_t>(0x04) | 3);
+                           c.read<l4_uint16_t>(Hw::Pci::Config::Command) | 3);
     }
 
   if (!pref_mmio->empty() && pref_mmio->valid())

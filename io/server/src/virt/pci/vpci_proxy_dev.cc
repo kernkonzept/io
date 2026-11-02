@@ -198,7 +198,8 @@ Vi::Pci_proxy_dev::write_rom(l4_uint32_t v)
 
   _rom = (_rom & size_mask) | (v & (~size_mask | 1));
 
-  p->cfg_write(0x30, (r->start() & ~1U) | (v & 1), Hw::Pci::Cfg_long);
+  p->cfg_write(Hw::Pci::Config::Rom_address, (r->start() & ~1U) | (v & 1),
+               Hw::Pci::Cfg_long);
 }
 
 Vi::Pci_capability *
