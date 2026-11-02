@@ -103,7 +103,7 @@ Vi::Pci_bridge::Bus::highest_empty_slot() const
 }
 
 int
-Vi::Pci_bridge::add_child(std::unique_ptr<Vi::Device> d)
+Vi::Pci_bridge::add_child(std::unique_ptr<Vi::Device> &&d)
 {
   Vi::Pci_dev *vp = d->find_feature<Vi::Pci_dev>();
 
@@ -133,7 +133,7 @@ Vi::Pci_bridge::add_child(std::unique_ptr<Vi::Device> d)
 
 
 int
-Vi::Pci_bridge::add_child_fixed(std::unique_ptr<Vi::Device> d, Vi::Pci_dev *vp,
+Vi::Pci_bridge::add_child_fixed(std::unique_ptr<Vi::Device> &&d, Vi::Pci_dev *vp,
                                 unsigned dn, unsigned fn)
 {
   if (int err = _bus.add_fn_at(vp, dn, fn); err < 0)

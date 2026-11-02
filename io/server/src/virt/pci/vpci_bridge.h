@@ -126,7 +126,7 @@ public:
    * \retval -L4_EINVAL   The device is not a PCI device.
    * \retval -L4_ENOSPC   The bus is full.
    */
-  int add_child(std::unique_ptr<Device> d) override;
+  int add_child(std::unique_ptr<Device> &&d) override;
 
   /**
    * Add a PCI device at a fixed device slot and function number.
@@ -139,7 +139,7 @@ public:
    * \retval 0            Success.
    * \retval -L4_EEXIST   The function number of the slot is in use already.
    */
-  int add_child_fixed(std::unique_ptr<Device> d, Pci_dev *vp, unsigned dn,
+  int add_child_fixed(std::unique_ptr<Device> &&d, Pci_dev *vp, unsigned dn,
                       unsigned fn);
 
   Pci_bridge *find_bridge(unsigned bus);

@@ -76,14 +76,15 @@ private:
   /**
    * Add \a d as child device to \a self
    *
-   * \param d     Child device, \a self takes ownership of it
+   * \param d     Child device. On success, \a self takes ownership of it.
    * \param self  Parent device
    *
    * \retval 0           Success.
    * \retval -L4_EINVAL  The device already has a parent. It stays a child of
-   *                     that parent.
+   *                     that parent and \a d is released because the device
+   *                     is owned by that parent.
    */
-  int add_child(std::unique_ptr<D> d, D *self)
+  int add_child(std::unique_ptr<D> &&d, D *self)
   {
     if (d->parent())
       {
@@ -249,14 +250,16 @@ public:
   /**
    * Add a child device.
    *
-   * \param c  Child device. The device takes ownership of it. If the child
-   *           cannot be added, it is destroyed, unless it is owned by
-   *           another parent already.
+   * \param c  Child device. On success, the device takes ownership of it and
+   *           \a c is empty. On error, \a c keeps the ownership, so a caller
+   *           that does not handle the error destroys the device. The only
+   *           exception is a device that has a parent already: it stays owned
+   *           by that parent and \a c is released.
    *
    * \retval 0    Success.
    * \retval <0   Error. See the implementations for possible errors.
    */
-  virtual int add_child(std::unique_ptr<D> c)
+  virtual int add_child(std::unique_ptr<D> &&c)
   { return _dt.add_child(std::move(c), static_cast<D*>(this)); }
   virtual ~Device_tree_mixin() {}
 

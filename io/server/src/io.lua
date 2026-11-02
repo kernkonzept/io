@@ -70,12 +70,16 @@ end
 Io.Dt = {}
 
 function Io.Dt.add_child(parent, name, dev, idx)
-  parent:add_child(dev)
   if type(name) == "string" then
     if idx ~= nil then
       name = name .. '[' .. idx ..']'
     end
     dev:set_name(name)
+  end
+  local err = parent:add_child(dev)
+  if err < 0 then
+    error("cannot add device '" .. tostring(name) .. "' to '"
+          .. tostring(parent:name()) .. "': error " .. err, 2)
   end
   if dev.plugin and (parent:parent() or swig_equals(parent, Io.hw_bus)) then
     dev:plugin()

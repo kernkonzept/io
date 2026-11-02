@@ -84,7 +84,7 @@ public:
    * \retval -L4_EEXIST   The device and function number is in use already.
    * \retval -L4_ENOSPC   No free slot is available.
    */
-  int add_child(std::unique_ptr<Vi::Device> d) override;
+  int add_child(std::unique_ptr<Vi::Device> &&d) override;
 
 private:
   Vi::Pci_bridge *add_bridge(unsigned bus_num);
@@ -251,7 +251,7 @@ Vi::Pci_vroot::Pci_root_feature::dispatch(l4_umword_t, l4_uint32_t func,
 
 
 int
-Vi::Pci_vroot_id::add_child(std::unique_ptr<Vi::Device> d)
+Vi::Pci_vroot_id::add_child(std::unique_ptr<Vi::Device> &&d)
 {
   Vi::Pci_dev *vp = d->find_feature<Vi::Pci_dev>();
 

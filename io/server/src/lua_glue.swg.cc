@@ -3058,7 +3058,14 @@ SWIGINTERN int Generic_device_nresources(Generic_device const *self){
 SWIGINTERN Resource *Generic_device_resource(Generic_device const *self,int idx){
     return self->resources()->at(idx).get();
   }
-SWIGINTERN void Vi_Device_add_child(Vi::Device *self,Vi::Device *disown){ self->add_child(std::unique_ptr<Vi::Device>(disown)); }
+SWIGINTERN int Vi_Device_add_child(Vi::Device *self,Vi::Device *dev){
+    std::unique_ptr<Vi::Device> d(dev);
+    int err = self->add_child(std::move(d));
+    // On error, the device is still owned by d. Lua still references it, so
+    // keep it alive.
+    d.release();
+    return err;
+  }
 SWIGINTERN void Vi_Device_set_name(Vi::Device *self,char const *name){ self->name(name); }
 SWIGINTERN Hw::Device *Hw_Device_find_by_name(Hw::Device const *self,std::string const &name){
     for (Hw::Device::iterator c = self->begin(0);
@@ -3076,10 +3083,23 @@ SWIGINTERN Hw::Device *Hw_Device___getitem(Hw::Device const *self,std::string co
 
     return 0;
   }
-SWIGINTERN void Hw_Device_add_child(Hw::Device *self,Hw::Device *disown){ self->add_child(std::unique_ptr<Hw::Device>(disown)); }
+SWIGINTERN int Hw_Device_add_child(Hw::Device *self,Hw::Device *dev){
+    std::unique_ptr<Hw::Device> d(dev);
+    int err = self->add_child(std::move(d));
+    // On error, the device is still owned by d. Lua still references it, so
+    // keep it alive.
+    d.release();
+    return err;
+  }
 SWIGINTERN void Hw_Device___setitem(Hw::Device *self,std::string const &name,Hw::Device *dev){
     dev->set_name(name);
-    self->add_child(std::unique_ptr<Hw::Device>(dev));
+    std::unique_ptr<Hw::Device> d(dev);
+    int err = self->add_child(std::move(d));
+    // See add_child() above.
+    d.release();
+    if (err < 0)
+      return;
+
     if (self->parent() || self == system_bus())
       dev->plugin();
   }
@@ -4006,14 +4026,14 @@ static int _wrap_Vi_device_dump(lua_State* L) { { int SWIG_arg = 0; Vi::Device *
       SWIG_fail_ptr("Vi_device_dump",1,SWIGTYPE_p_Vi__Device); }  arg2 = (int)lua_tointeger(L, 2); 
     ((Vi::Device const *)arg1)->dump(arg2); return SWIG_arg; fail: SWIGUNUSED; }  lua_error(L); return 0; }
 static int _wrap_Vi_device_add_child(lua_State* L) { { int SWIG_arg = 0; Vi::Device *arg1 = (Vi::Device *) 0 ;
-    Vi::Device *arg2 = (Vi::Device *) 0 ; SWIG_check_num_args("Vi::Device::add_child",2,2)
+    Vi::Device *arg2 = (Vi::Device *) 0 ; int result; SWIG_check_num_args("Vi::Device::add_child",2,2)
     if(!SWIG_isptrtype(L,1)) SWIG_fail_arg("Vi::Device::add_child",1,"Vi::Device *");
     if(!SWIG_isptrtype(L,2)) SWIG_fail_arg("Vi::Device::add_child",2,"Vi::Device *");
     if (!SWIG_IsOK(SWIG_ConvertPtr(L,1,(void**)&arg1,SWIGTYPE_p_Vi__Device,0))){
       SWIG_fail_ptr("Vi_device_add_child",1,SWIGTYPE_p_Vi__Device); } 
-    if (!SWIG_IsOK(SWIG_ConvertPtr(L,2,(void**)&arg2,SWIGTYPE_p_Vi__Device,SWIG_POINTER_DISOWN))){
-      SWIG_fail_ptr("Vi_device_add_child",2,SWIGTYPE_p_Vi__Device); }  Vi_Device_add_child(arg1,arg2); return SWIG_arg;
-    fail: SWIGUNUSED; }  lua_error(L); return 0; }
+    if (!SWIG_IsOK(SWIG_ConvertPtr(L,2,(void**)&arg2,SWIGTYPE_p_Vi__Device,0))){
+      SWIG_fail_ptr("Vi_device_add_child",2,SWIGTYPE_p_Vi__Device); }  result = (int)Vi_Device_add_child(arg1,arg2);
+    lua_pushinteger(L, (lua_Integer)(result)); SWIG_arg++;   return SWIG_arg; fail: SWIGUNUSED; }  lua_error(L); return 0; }
 static int _wrap_Vi_device_set_name(lua_State* L) { { int SWIG_arg = 0; Vi::Device *arg1 = (Vi::Device *) 0 ;
     char *arg2 = (char *) 0 ; SWIG_check_num_args("Vi::Device::set_name",2,2)
     if(!SWIG_isptrtype(L,1)) SWIG_fail_arg("Vi::Device::set_name",1,"Vi::Device *");
@@ -4243,14 +4263,14 @@ static int _wrap_Hw_device___getitem(lua_State* L) { { int SWIG_arg = 0; Hw::Dev
     SWIG_NewPointerObj(L,result,SWIGTYPE_p_Hw__Device,0); SWIG_arg++;  return SWIG_arg; fail: SWIGUNUSED; }  lua_error(L);
   return 0; }
 static int _wrap_Hw_device_add_child(lua_State* L) { { int SWIG_arg = 0; Hw::Device *arg1 = (Hw::Device *) 0 ;
-    Hw::Device *arg2 = (Hw::Device *) 0 ; SWIG_check_num_args("Hw::Device::add_child",2,2)
+    Hw::Device *arg2 = (Hw::Device *) 0 ; int result; SWIG_check_num_args("Hw::Device::add_child",2,2)
     if(!SWIG_isptrtype(L,1)) SWIG_fail_arg("Hw::Device::add_child",1,"Hw::Device *");
     if(!SWIG_isptrtype(L,2)) SWIG_fail_arg("Hw::Device::add_child",2,"Hw::Device *");
     if (!SWIG_IsOK(SWIG_ConvertPtr(L,1,(void**)&arg1,SWIGTYPE_p_Hw__Device,0))){
       SWIG_fail_ptr("Hw_device_add_child",1,SWIGTYPE_p_Hw__Device); } 
-    if (!SWIG_IsOK(SWIG_ConvertPtr(L,2,(void**)&arg2,SWIGTYPE_p_Hw__Device,SWIG_POINTER_DISOWN))){
-      SWIG_fail_ptr("Hw_device_add_child",2,SWIGTYPE_p_Hw__Device); }  Hw_Device_add_child(arg1,arg2); return SWIG_arg;
-    fail: SWIGUNUSED; }  lua_error(L); return 0; }
+    if (!SWIG_IsOK(SWIG_ConvertPtr(L,2,(void**)&arg2,SWIGTYPE_p_Hw__Device,0))){
+      SWIG_fail_ptr("Hw_device_add_child",2,SWIGTYPE_p_Hw__Device); }  result = (int)Hw_Device_add_child(arg1,arg2);
+    lua_pushinteger(L, (lua_Integer)(result)); SWIG_arg++;   return SWIG_arg; fail: SWIGUNUSED; }  lua_error(L); return 0; }
 static int _wrap_Hw_device___setitem(lua_State* L) { { int SWIG_arg = 0; Hw::Device *arg1 = (Hw::Device *) 0 ;
     std::string *arg2 = 0 ; Hw::Device *arg3 = (Hw::Device *) 0 ; std::string temp2 ;
     SWIG_check_num_args("Hw::Device::__setitem",3,3)

@@ -42,8 +42,6 @@ void dump_devs(Device *d);
 
 %include "resource.h"
 
-%apply SWIGTYPE *DISOWN { Hw::Device *disown };
-%apply SWIGTYPE *DISOWN { Vi::Device *disown };
 %apply SWIGTYPE *DISOWN { Resource *disown };
 
 %nodefaultctor;
@@ -123,8 +121,23 @@ public:
 
 %extend Vi::Device
 {
-  void add_child(Vi::Device *disown)
-  { self->add_child(std::unique_ptr<Vi::Device>(disown)); }
+  /**
+   * Add a child device.
+   *
+   * On error, the device is not destroyed because Lua still references it.
+   *
+   * \retval 0   Success.
+   * \retval <0  Error, see Vi::Device::add_child().
+   */
+  int add_child(Vi::Device *dev)
+  {
+    std::unique_ptr<Vi::Device> d(dev);
+    int err = self->add_child(std::move(d));
+    // On error, the device is still owned by d. Lua still references it, so
+    // keep it alive.
+    d.release();
+    return err;
+  }
 
   void set_name(char const *name) { self->name(name); }
 };
@@ -184,13 +197,34 @@ public:
     return 0;
   }
 
-  void add_child(Hw::Device *disown)
-  { self->add_child(std::unique_ptr<Hw::Device>(disown)); }
+  /**
+   * Add a child device.
+   *
+   * On error, the device is not destroyed because Lua still references it.
+   *
+   * \retval 0   Success.
+   * \retval <0  Error, see Hw::Device::add_child().
+   */
+  int add_child(Hw::Device *dev)
+  {
+    std::unique_ptr<Hw::Device> d(dev);
+    int err = self->add_child(std::move(d));
+    // On error, the device is still owned by d. Lua still references it, so
+    // keep it alive.
+    d.release();
+    return err;
+  }
 
   void __setitem(std::string const &name, Hw::Device *dev)
   {
     dev->set_name(name);
-    self->add_child(std::unique_ptr<Hw::Device>(dev));
+    std::unique_ptr<Hw::Device> d(dev);
+    int err = self->add_child(std::move(d));
+    // See add_child() above.
+    d.release();
+    if (err < 0)
+      return;
+
     if (self->parent() || self == system_bus())
       dev->plugin();
   }
