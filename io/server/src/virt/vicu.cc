@@ -22,6 +22,7 @@
 #include <l4/sys/irq>
 #include <l4/sys/debugger.h>
 
+#include <algorithm>
 #include <cassert>
 #include <map>
 
@@ -221,16 +222,24 @@ Vi::Sw_icu::add_irqs(Resource const *r)
   return true;
 }
 
+/**
+ * Allocate a virtual IRQ number for an interrupt without a fixed number.
+ *
+ * Fixed IRQs are added with the number of the system ICU, see add_irqs().
+ * Allocated numbers start behind the IRQs of the system ICU. Thus they cannot
+ * collide with a fixed IRQ that is added later, e.g. by a device that is added
+ * to the vbus at runtime.
+ */
 int
 Vi::Sw_icu::alloc_irq(unsigned flags, Io_irq_pin *be)
 {
-  unsigned i;
-  for (i = 1; i < 1000; ++i)
-    if (_irqs.find(i) == _irqs.end())
-      break;
+  unsigned i = std::max(1U, system_icu()->info.nr_irqs);
+  for (auto it = _irqs.lower_bound(i); it != _irqs.end() && it->first == i;
+       ++it)
+    ++i;
 
-  if (i == 1000)
-    return -1;
+  if (i >= L4::Icu::F_msi)
+    return -L4_ENOSPC;
 
   _irqs.emplace(i, std::make_unique<Sw_irq_pin>(be, i, flags));
   return i;
