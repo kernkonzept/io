@@ -515,7 +515,13 @@ public:
 
             vd = new_vd.get();
             vd->name(bus->name());
-            vbus->add_child(std::move(new_vd));
+            if (vbus->add_child(std::move(new_vd)) < 0)
+              {
+                d_printf(DBG_ERR,
+                         "ERROR: cannot add GPIO device %s to %s\n",
+                         bus->name(), vbus->name());
+                return false;
+              }
           }
         if (0)
           printf("VDEV=%p:%s\n", vd, vd ? vd->name() : "");
