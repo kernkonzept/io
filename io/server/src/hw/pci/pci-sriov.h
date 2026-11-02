@@ -143,13 +143,13 @@ public:
   {
     l4_uint32_t r = Dev::checked_cmd_read();
     if (_mse)
-      r |= 2;
+      r |= Config::CC_mem;
     return r;
   }
 
   l4_uint16_t checked_cmd_write(l4_uint16_t mask, l4_uint16_t cmd) override
   {
-    _mse = cmd & 2;
+    _mse = cmd & Config::CC_mem;
     return Dev::checked_cmd_write(mask, cmd);
   }
 };

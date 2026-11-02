@@ -123,8 +123,8 @@ public:
     l4_uint16_t v = c.read<l4_uint16_t>(Config::Command);
 
     // bus mastering is off
-    if (!(v & 0x4))
-      c.write<l4_uint16_t>(Config::Command, (v | 0x4));
+    if (!(v & Config::CC_bus_master))
+      c.write<l4_uint16_t>(Config::Command, v | Config::CC_bus_master);
   }
 
 protected:

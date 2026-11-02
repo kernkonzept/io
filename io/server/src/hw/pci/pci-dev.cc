@@ -89,7 +89,7 @@ Hw::Pci::Config_cache::fill(l4_uint32_t _vendor_device,
 
   l4_uint16_t status = c.read<l4_uint16_t>(Hw::Pci::Config::Status);
 
-  if (!(status & 0x10))
+  if (!(status & Hw::Pci::Config::CS_cap_list))
     cap_list = 0; // no PCI caps if this bit is zero...
 
   irq_pin    = c.read<l4_uint8_t>(Hw::Pci::Config::Irq_pin);
@@ -275,11 +275,12 @@ Hw::Pci::Dev::checked_cmd_write(l4_uint16_t mask, l4_uint16_t cmd)
   if (ncmd == ocmd)
     return ocmd;
 
-  unsigned enable_decoders = recheck_bars(ncmd & ~ocmd & 3);
-  if ((ncmd & ~ocmd & 3) && !enable_decoders)
+  unsigned decoders = ncmd & ~ocmd & Hw::Pci::Config::CC_decoders;
+  unsigned enable_decoders = recheck_bars(decoders);
+  if (decoders && !enable_decoders)
     {
       d_printf(DBG_WARN, "warning: could not set bars, disable decoders\n");
-      ncmd &= (~3U | enable_decoders);
+      ncmd &= ~Hw::Pci::Config::CC_decoders | enable_decoders;
     }
 
   config().write<l4_uint16_t>(Hw::Pci::Config::Command, ncmd);
@@ -302,7 +303,8 @@ Hw::Pci::Dev::recheck_bars(unsigned enable_decoders)
       bool const is_io_bar = bar & 1;
       bool const is_64bit  = (bar & 0x7) == 0x4;
       next_bar = is_64bit ? 2 : 1;
-      unsigned const decoder = is_io_bar ? 1 : 2;
+      unsigned const decoder = is_io_bar ? Hw::Pci::Config::CC_io
+                                         : Hw::Pci::Config::CC_mem;
       l4_uint32_t const mask = is_io_bar ? l4_uint32_t(~3) : l4_uint32_t(~0xf);
 
       Resource *r = _bars[i].get();
@@ -316,7 +318,7 @@ Hw::Pci::Dev::recheck_bars(unsigned enable_decoders)
         {
           // invalid BAR, the device is in a broken state, so disable
           // all decoders
-          enable_decoders &= ~3;
+          enable_decoders &= ~Hw::Pci::Config::CC_decoders;
           // skip the other BARs as decoders would be disabled
           // anyways
           break;
@@ -405,7 +407,9 @@ Hw::Pci::Dev::disable_decoders()
   auto c = config();
   // disable decoders, and mask IRQs
   l4_uint16_t v = c.read<l4_uint16_t>(Hw::Pci::Config::Command);
-  c.write<l4_uint16_t>(Hw::Pci::Config::Command, (v & ~3) | (1<<10));
+  c.write<l4_uint16_t>(Hw::Pci::Config::Command,
+                       (v & ~Hw::Pci::Config::CC_decoders)
+                       | Hw::Pci::Config::CC_int_disable);
   return v & 0xff;
 }
 
@@ -704,11 +708,13 @@ Hw::Pci::Dev::setup(Hw::Device *)
 
       l4_uint32_t v = c.read<l4_uint32_t>(reg);
       l4_uint32_t mask = (r->type() == Resource::Io_res) ? ~0x3 : ~0xf;
+      unsigned decoder = (r->type() == Resource::Io_res)
+                         ? Hw::Pci::Config::CC_io : Hw::Pci::Config::CC_mem;
       if (l4_uint32_t(v & mask) == l4_uint32_t(s & 0xffffffff))
-        decoders_to_enable |= (r->type() == Resource::Io_res) ? 1 : 2;
+        decoders_to_enable |= decoder;
       else
         {
-          decoders_to_enable &= ~((r->type() == Resource::Io_res) ? 1 : 2);
+          decoders_to_enable &= ~decoder;
           d_printf(DBG_ERR, "ERROR: could not set PCI BAR %d\n", i);
         }
 
@@ -722,7 +728,7 @@ Hw::Pci::Dev::setup(Hw::Device *)
       l4_uint16_t v = c.read<l4_uint16_t>(Hw::Pci::Config::Command);
       if ((v & decoders_to_enable) != decoders_to_enable)
         {
-          v = (v & ~3) | decoders_to_enable;
+          v = (v & ~Hw::Pci::Config::CC_decoders) | decoders_to_enable;
           c.write<l4_uint16_t>(Hw::Pci::Config::Command, v);
         }
     }

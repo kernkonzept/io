@@ -257,6 +257,7 @@ public:
   {
     CC_io          = 0x0001,
     CC_mem         = 0x0002,
+    CC_decoders    = CC_io | CC_mem,
     CC_bus_master  = 0x0004,
     CC_serr        = 0x0100,
     CC_int_disable = 0x0400,

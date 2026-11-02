@@ -278,8 +278,10 @@ Dwc_pcie::setup_rc()
   // setup bus numbers (primary = 0, secondary = 1, subordinate = 1)
   _regs[Hw::Pci::Config::Primary].modify(0x00ffffff, 0x010100);
 
-  // setup command register: Io, Memory, Master, Serr
-  _regs[Hw::Pci::Config::Command].modify(0x0000ffff, 0x107);
+  // setup command register
+  unsigned cmd = Hw::Pci::Config::CC_decoders | Hw::Pci::Config::CC_bus_master
+                 | Hw::Pci::Config::CC_serr;
+  _regs[Hw::Pci::Config::Command].modify(0x0000ffff, cmd);
 
   // Disable all outbound windows.
   for (unsigned i = 0; i < _num_ob_windows; ++i)

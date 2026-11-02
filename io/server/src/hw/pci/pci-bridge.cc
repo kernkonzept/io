@@ -181,8 +181,9 @@ Hw::Pci::Bridge::setup_children(Hw::Device *)
         printf("%08x: mmio =      %08x\n", host()->adr(),
                c.read<l4_uint32_t>(Hw::Pci::Config::Mem_base));
 
+      l4_uint16_t cmd = c.read<l4_uint16_t>(Hw::Pci::Config::Command);
       c.write<l4_uint16_t>(Hw::Pci::Config::Command,
-                           c.read<l4_uint16_t>(Hw::Pci::Config::Command) | 3);
+                           cmd | Hw::Pci::Config::CC_decoders);
     }
 
   if (!pref_mmio->empty() && pref_mmio->valid())

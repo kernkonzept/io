@@ -25,7 +25,7 @@ Vi::Pci_to_pci_bridge::Function::Function(Pci_to_pci_bridge *bridge)
   cfg_hdr()->vendor_device = 0x02000400;
   cfg_hdr()->status = 0;
   cfg_hdr()->class_rev = 0x06040000;
-  cfg_hdr()->cmd = 0x3;
+  cfg_hdr()->cmd = Hw::Pci::Config::CC_decoders;
 
   cfg_write(Vi::Pci::Config::Primary, 0x00010100, Hw::Pci::Cfg_long);
 
