@@ -27,6 +27,7 @@
 
 namespace Vi {
 class Sw_icu;
+class Pci_vroot;
 
 struct Vbus_event_source : L4Re::Util::Event_svr<Vbus_event_source>
 {
@@ -155,6 +156,10 @@ public:
 
   bool resources_fit(Device const *dev) const;
 
+  int create_device(Device *parent, int type, cxx::String name,
+                    Device **new_dev);
+  int add_device(Device *parent, Device const *src, Device **new_dev);
+
   char const *inhibitor_name() const override
   { return Device::name(); }
 
@@ -237,6 +242,10 @@ public:
   void reset_dma_domains();
   void unbind_irqs();
 
+  static System_bus *rpc_get_vbus(L4::Ipc::Iostream &ios);
+  Device *dev_from_id(l4vbus_device_handle_t dev, int err) const;
+  int copy_device(Device const *src, std::unique_ptr<Device> *copy) const;
+
 private:
   /// The vBUS interface of the system bus, provided as device feature.
   class Vbus_feature : public Dev_feature
@@ -279,7 +288,6 @@ private:
   int get_stream_info_for_id(l4_umword_t, L4Re::Event_stream_info *) override;
   int get_stream_state_for_id(l4_umword_t, L4Re::Event_stream_state *) override;
 
-  Device *dev_from_id(l4vbus_device_handle_t dev, int err) const;
   iterator rpc_get_dev_next_iterator(Device *dev, L4::Ipc::Iostream &ios, int err) const;
   int rpc_get_next_dev(Device *dev, L4::Ipc::Iostream &ios, int err) const;
   int rpc_get_dev_by_hid(Device *dev, L4::Ipc::Iostream &ios) const;
@@ -293,6 +301,13 @@ private:
   bool add_resource_to_bus(std::shared_ptr<Resource> const &r);
   static bool add_resource_to_set(Resource_set *rs,
                                   std::shared_ptr<Resource> const &r);
+
+  bool has_hw_device(Hw::Device const *hw) const;
+
+  int rpc_create_device(L4vbus::Vbus::Rights obj, Device *parent,
+                        L4::Ipc::Iostream &ios);
+  int rpc_add_device(L4vbus::Vbus::Rights obj, Device *parent,
+                     L4::Ipc::Iostream &ios);
 
   Resource_set _resources;
   Sw_icu *_sw_icu;

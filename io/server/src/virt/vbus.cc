@@ -802,6 +802,11 @@ Vi::System_bus::dispatch_generic(L4vbus::Vbus::Rights obj, Vi::Device *dev,
               return dev->match_cid(cxx::String(cid, strnlen(cid, sz))) ? 1 : 0;
             }
 
+        case L4vbus_vdevice_create_device:
+          return rpc_create_device(obj, dev, ios);
+        case L4vbus_vdevice_add_device:
+          return rpc_add_device(obj, dev, ios);
+
         default: return -L4_ENOSYS;
         }
 
@@ -829,6 +834,72 @@ Vi::System_bus::dispatch_generic(L4vbus::Vbus::Rights obj, Vi::Device *dev,
     }
 
   return -L4_ENOSYS;
+}
+
+/**
+ * Get the vbus whose capability was sent as the item of the message.
+ *
+ * \return The vbus or nullptr if there is no item or if it does not refer to
+ *         a vbus of this io instance.
+ */
+Vi::System_bus *
+Vi::System_bus::rpc_get_vbus(L4::Ipc::Iostream &ios)
+{
+  L4::Ipc::Snd_fpage fp;
+  ios >> fp;
+
+  // The kernel only passes the label if the capability refers to an IPC gate
+  // of io. The label is the server object.
+  if (!fp.id_received())
+    return nullptr;
+
+  return dynamic_cast<System_bus *>(L4::Basic_registry::find(fp.data()));
+}
+
+int
+Vi::System_bus::rpc_create_device(L4vbus::Vbus::Rights obj, Vi::Device *parent,
+                                  L4::Ipc::Iostream &ios)
+{
+  if (!(obj & L4_CAP_FPAGE_S))
+    return -L4_EPERM;
+
+  int type = rpc_get<int>(ios);
+
+  char name_buf[L4VBUS_DEV_NAME_LEN] = "dynamic";
+  unsigned long name_len = sizeof(name_buf);
+  ios >> L4::Ipc::str_cp_in(name_buf, name_len);
+  if (name_len == 0 || name_len >= L4VBUS_DEV_NAME_LEN)
+    return -L4_EINVAL;  // at least one terminating NULL char expected
+  auto name = cxx::String(name_buf, name_len - 1);
+
+  Vi::Device *dev;
+  if (int err = create_device(parent, type, name, &dev); err < 0)
+    return err;
+
+  ios << dev->handle();
+  return L4_EOK;
+}
+
+int
+Vi::System_bus::rpc_add_device(L4vbus::Vbus::Rights obj, Vi::Device *parent,
+                               L4::Ipc::Iostream &ios)
+{
+  if (!(obj & L4_CAP_FPAGE_S))
+    return -L4_EPERM;
+
+  auto src_handle = rpc_get<l4vbus_device_handle_t>(ios);
+  System_bus *src_bus = rpc_get_vbus(ios);
+  if (!src_bus)
+    return -L4_EINVAL;
+
+  Vi::Device *src = src_bus->dev_from_id(src_handle, -L4_ENODEV);
+
+  Vi::Device *dev;
+  if (int err = add_device(parent, src, &dev); err < 0)
+    return err;
+
+  ios << dev->handle();
+  return L4_EOK;
 }
 
 l4_msgtag_t
@@ -1081,4 +1152,128 @@ Vi::System_bus::attach_device(Device *dev)
   dev->request_resources();
   dev->request_child_resources();
   dev->allocate_pending_resources();
+}
+
+/// Is the hardware device `hw` accessible through a device on the vbus?
+bool
+Vi::System_bus::has_hw_device(Hw::Device const *hw) const
+{
+  for (auto d = begin(L4VBUS_MAX_DEPTH); d != end(); ++d)
+    if (d->hw_device() == hw)
+      return true;
+
+  return false;
+}
+
+/**
+ * Create a new device on the vbus.
+ *
+ * Only virtual PCI root bridges can be created.
+ *
+ * \param      parent   Parent of the new device.
+ * \param      type     Type of the new device, see #l4vbus_device_type.
+ * \param[out] new_dev  The new device.
+ *
+ * \retval 0            Success.
+ * \retval -L4_EINVAL   Unknown type or `parent` cannot have the new device as
+ *                      child.
+ */
+int
+Vi::System_bus::create_device(Device *parent, int type, cxx::String name,
+                              Device **new_dev)
+{
+  char const *dev_class;
+  switch (type)
+    {
+    case L4VBUS_DEVICE_TYPE_PCI_BUS:
+      dev_class = "PCI_bus";
+      break;
+    case L4VBUS_DEVICE_TYPE_PCI_BUS_IDENT:
+      dev_class = "PCI_bus_ident";
+      break;
+    default:
+      return -L4_EINVAL;
+    }
+
+  // Same as Io.Vi.PCI_bus() in the Lua configuration. Fails if io was built
+  // without PCI support.
+  std::unique_ptr<Device> dev(Dev_factory::create(dev_class));
+  if (!dev)
+    return -L4_EINVAL;
+
+  dev->name(name);
+
+  Device *d = dev.get();
+  if (int err = parent->add_child(std::move(dev)); err < 0)
+    return err;
+
+  *new_dev = d;
+  return 0;
+}
+
+/**
+ * Add a copy of a device of another vbus.
+ *
+ * Only PCI devices can be added to a virtual PCI root bridge.
+ *
+ * \param      parent   Parent of the new device.
+ * \param      src      Device to copy.
+ * \param[out] new_dev  The new device.
+ *
+ * \retval 0            Success.
+ * \retval -L4_EINVAL   `src` cannot be copied or `parent` cannot have the
+ *                      copy as child.
+ * \retval -L4_EEXIST   The hardware device of `src` is on the vbus already.
+ * \retval -L4_EBUSY    The resources of `src` conflict with the resources of
+ *                      the vbus.
+ * \retval -L4_ENOSPC   The PCI bus is full.
+ */
+int
+Vi::System_bus::add_device(Device *parent, Device const *src, Device **new_dev)
+{
+  std::unique_ptr<Device> copy;
+  if (int err = copy_device(src, &copy); err < 0)
+    return err;
+
+  Device *d = copy.get();
+  if (int err = parent->add_child(std::move(copy)); err < 0)
+    return err;
+
+  *new_dev = d;
+  return 0;
+}
+
+/**
+ * Create a copy of a device of another vbus for this vbus.
+ *
+ * \param      src   Device to copy.
+ * \param[out] copy  The copy. It is not part of the vbus yet.
+ *
+ * \retval 0            Success.
+ * \retval -L4_EINVAL   `src` cannot be copied.
+ * \retval -L4_EEXIST   The hardware device of `src` is on the vbus already.
+ * \retval -L4_EBUSY    The resources of `src` conflict with the resources of
+ *                      the vbus.
+ */
+int
+Vi::System_bus::copy_device(Device const *src,
+                            std::unique_ptr<Device> *copy) const
+{
+  // A device must not show up twice on the same vbus.
+  if (Hw::Device *hw = src->hw_device(); hw && has_hw_device(hw))
+    return -L4_EEXIST;
+
+  std::unique_ptr<Device> c = src->clone();
+  if (!c)
+    return -L4_EINVAL;
+
+  if (!resources_fit(c.get()))
+    return -L4_EBUSY;
+
+  // The device is on more than one vbus on purpose. So there is no need for
+  // a warning about it.
+  c->hw_device()->set_multi_vbus_dev();
+
+  *copy = std::move(c);
+  return 0;
 }

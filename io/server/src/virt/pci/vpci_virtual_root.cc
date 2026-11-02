@@ -9,6 +9,7 @@
 #include "vpci.h"
 #include "vpci_pci_bridge.h"
 #include "vpci_proxy_dev.h"
+#include "virt/vbus.h"
 #include "virt/vbus_factory.h"
 
 #include <l4/vbus/vbus_pci-ops.h>
@@ -41,7 +42,7 @@ private:
   public:
     explicit Pci_root_feature(Pci_vroot *root) : _root(root) {}
 
-    int dispatch(l4_umword_t, l4_uint32_t func,
+    int dispatch(l4_umword_t rights, l4_uint32_t func,
                  L4::Ipc::Iostream &ios) override;
 
     l4_uint32_t interface_type() const override
@@ -62,6 +63,7 @@ public:
   int cfg_read(L4::Ipc::Iostream &ios);
   int cfg_write(L4::Ipc::Iostream &ios);
   int irq_enable(L4::Ipc::Iostream &ios);
+  int rpc_add_device(l4_umword_t rights, L4::Ipc::Iostream &ios);
 };
 
 // -----------------------------------------------------------------------
@@ -234,7 +236,52 @@ Vi::Pci_vroot::cfg_write(L4::Ipc::Iostream &ios)
 }
 
 int
-Vi::Pci_vroot::Pci_root_feature::dispatch(l4_umword_t, l4_uint32_t func,
+Vi::Pci_vroot::rpc_add_device(l4_umword_t rights, L4::Ipc::Iostream &ios)
+{
+  if (!(rights & L4_CAP_FPAGE_S))
+    return -L4_EPERM;
+
+  l4vbus_device_handle_t src_handle;
+  l4_uint32_t addr;
+  ios >> src_handle >> addr;
+  Vi::System_bus *src_bus = Vi::System_bus::rpc_get_vbus(ios);
+  if (!src_bus)
+    return -L4_EINVAL;
+
+  Vi::Device *src = src_bus->dev_from_id(src_handle, -L4_ENODEV);
+  Vi::Pci_dev *src_pdev = src->find_feature<Vi::Pci_dev>();
+  if (!src_pdev)
+    return -L4_EINVAL;
+
+  // A virtual host bridge must be a direct child of the system bus
+  Vi::System_bus *dst_bus = dynamic_cast<Vi::System_bus *>(parent());
+  if (!dst_bus)
+    return -L4_EINVAL;
+
+  // The address uses the PCI bus/device/function encoding. Devices can only
+  // be placed on the root bus, so the bus number must be 0.
+  if (addr > 0xff)
+    return -L4_EINVAL;
+
+  unsigned dn = addr >> 3;
+  unsigned fn = addr & 0x7;
+  if (dn >= Bus::Devs || fn >= Dev::Fns)
+    return -L4_EINVAL;
+
+  std::unique_ptr<Device> copy;
+  if (int err = dst_bus->copy_device(src, &copy); err < 0)
+    return err;
+
+  Device *d = copy.get();
+  if (int err = add_child_fixed(std::move(copy), src_pdev, dn, fn); err < 0)
+    return err;
+
+  ios << d->handle();
+  return L4_EOK;
+}
+
+int
+Vi::Pci_vroot::Pci_root_feature::dispatch(l4_umword_t rights, l4_uint32_t func,
                                           L4::Ipc::Iostream &ios)
 {
   if (l4vbus_subinterface(func) != L4VBUS_INTERFACE_PCI)
@@ -245,6 +292,7 @@ Vi::Pci_vroot::Pci_root_feature::dispatch(l4_umword_t, l4_uint32_t func,
     case L4vbus_pciroot_cfg_read: return _root->cfg_read(ios);
     case L4vbus_pciroot_cfg_write: return _root->cfg_write(ios);
     case L4vbus_pciroot_cfg_irq_enable: return _root->irq_enable(ios);
+    case L4vbus_pciroot_add_device: return _root->rpc_add_device(rights, ios);
     default: return -L4_ENOSYS;
     }
 }

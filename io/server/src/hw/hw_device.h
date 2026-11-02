@@ -274,6 +274,9 @@ public:
 
   bool is_multi_vbus_dev() const { return _flags & DF_multi_vbus; }
 
+  /// Mark the device as being on more than one vbus on purpose.
+  void set_multi_vbus_dev() { _flags.set(-1, _flags.val() | DF_multi_vbus); }
+
 private:
   typedef std::vector<std::string> Cid_list;
 
