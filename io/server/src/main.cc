@@ -66,6 +66,12 @@ struct Virtual_sbus : Vi::System_bus
 
 static Vi::Dev_factory_t<Virtual_sbus> __sb_root_factory("System_bus");
 
+IO_factory *io_factory()
+{
+  static IO_factory factory(platform_control());
+  return &factory;
+}
+
 }
 
 int luaopen_Io(lua_State *);
@@ -151,7 +157,7 @@ int add_vbus(Vi::Device *dev)
       return -1;
     }
 
-  auto *f = IO_factory::get();
+  auto *f = io_factory();
 
   // Register vbus to a cap with the same name if present
   L4::Cap<L4::Rcv_endpoint> cap =
@@ -555,6 +561,8 @@ run(int argc, char * const *argv)
   if (!registry->register_obj(platform_control(), "platform_ctl"))
     d_printf(DBG_WARN, "warning: could not register control interface at"
                        " cap 'platform_ctl'\n");
+
+  io_factory(); // make sure the factory interface is initialized
 
   fprintf(stderr, "Ready. Waiting for requests.\n");
   server_loop();

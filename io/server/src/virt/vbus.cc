@@ -205,7 +205,14 @@ public:
 
 
 Vi::System_bus::System_bus(Inhibitor_mux *mux)
-: Inhibitor_provider(mux), _sw_icu(0)
+: Vi::System_bus(mux, nullptr, Lease{}, Lease{})
+{}
+
+Vi::System_bus::System_bus(Inhibitor_mux *mux,
+                           std::shared_ptr<Quota> dev_quota,
+                           Lease self, Lease msis)
+: Inhibitor_provider(mux), _dev_quota(std::move(dev_quota)),
+  _self(std::move(self)), _msis(std::move(msis)), _sw_icu(0)
 {
   _handle = 0; // the vBUS root device always has handle 0
   _devices_by_id.push_back(this);
@@ -233,7 +240,12 @@ Vi::System_bus::~System_bus() noexcept
 {
   // Destroy the devices of the bus first, while the bus is still intact.
   destroy_children();
-  registry->unregister_obj(this);
+
+  // Clients may still hold capabilities to the IPC gate. Delete it so that
+  // no message is dispatched to the destroyed object.
+  if (obj_cap().is_valid())
+    L4Re::Env::env()->task()->delete_obj(L4::Cap<void>(obj_cap().cap()));
+  registry->unregister_obj(this, false);
   revoke_mappings();
   reset_dma_domains();
 }
@@ -1177,11 +1189,16 @@ Vi::System_bus::has_hw_device(Hw::Device const *hw) const
  * \retval 0            Success.
  * \retval -L4_EINVAL   Unknown type or `parent` cannot have the new device as
  *                      child.
+ * \retval -L4_EPERM    The vbus is a static vbus.
+ * \retval -L4_ENOMEM   The object quota of the vbus is exhausted.
  */
 int
 Vi::System_bus::create_device(Device *parent, int type, cxx::String name,
                               Device **new_dev)
 {
+  if (!_dev_quota)
+    return -L4_EPERM;
+
   char const *dev_class;
   switch (type)
     {
@@ -1195,6 +1212,10 @@ Vi::System_bus::create_device(Device *parent, int type, cxx::String name,
       return -L4_EINVAL;
     }
 
+  Lease obj_lease = _dev_quota->take(1);
+  if (!obj_lease)
+    return -L4_ENOMEM;
+
   // Same as Io.Vi.PCI_bus() in the Lua configuration. Fails if io was built
   // without PCI support.
   std::unique_ptr<Device> dev(Dev_factory::create(dev_class));
@@ -1202,6 +1223,7 @@ Vi::System_bus::create_device(Device *parent, int type, cxx::String name,
     return -L4_EINVAL;
 
   dev->name(name);
+  dev->set_lease(std::move(obj_lease));
 
   Device *d = dev.get();
   if (int err = parent->add_child(std::move(dev)); err < 0)
@@ -1227,6 +1249,8 @@ Vi::System_bus::create_device(Device *parent, int type, cxx::String name,
  * \retval -L4_EBUSY    The resources of `src` conflict with the resources of
  *                      the vbus.
  * \retval -L4_ENOSPC   The PCI bus is full.
+ * \retval -L4_EPERM    The vbus is a static vbus.
+ * \retval -L4_ENOMEM   The object quota of the vbus is exhausted.
  */
 int
 Vi::System_bus::add_device(Device *parent, Device const *src, Device **new_dev)
@@ -1254,18 +1278,29 @@ Vi::System_bus::add_device(Device *parent, Device const *src, Device **new_dev)
  * \retval -L4_EEXIST   The hardware device of `src` is on the vbus already.
  * \retval -L4_EBUSY    The resources of `src` conflict with the resources of
  *                      the vbus.
+ * \retval -L4_EPERM    The vbus is a static vbus.
+ * \retval -L4_ENOMEM   The object quota of the vbus is exhausted.
  */
 int
 Vi::System_bus::copy_device(Device const *src,
                             std::unique_ptr<Device> *copy) const
 {
+  if (!_dev_quota)
+    return -L4_EPERM;
+
   // A device must not show up twice on the same vbus.
   if (Hw::Device *hw = src->hw_device(); hw && has_hw_device(hw))
     return -L4_EEXIST;
 
+  Lease obj_lease = _dev_quota->take(1);
+  if (!obj_lease)
+    return -L4_ENOMEM;
+
   std::unique_ptr<Device> c = src->clone();
   if (!c)
     return -L4_EINVAL;
+
+  c->set_lease(std::move(obj_lease));
 
   if (!resources_fit(c.get()))
     return -L4_EBUSY;

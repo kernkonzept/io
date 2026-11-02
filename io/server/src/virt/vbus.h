@@ -24,6 +24,7 @@
 #include "device.h"
 #include "inhibitor_mux.h"
 #include "dma_domain.h"
+#include "quota.h"
 
 namespace Vi {
 class Sw_icu;
@@ -146,13 +147,19 @@ public:
 
 
   // Vi::System_bus interface
-  explicit System_bus(Inhibitor_mux *hw_bus);
+  explicit System_bus(Inhibitor_mux *mux);
+  System_bus(Inhibitor_mux *mux, std::shared_ptr<Quota> dev_quota,
+             Lease self, Lease msis);
   ~System_bus() noexcept;
 
   void dump_resources() const;
   Resource_set const *resource_set() const { return &_resources; }
   Sw_icu *sw_icu() const { return _sw_icu; }
   void sw_icu(Sw_icu *icu) { _sw_icu = icu; }
+
+  /// Number of MSIs that are available through the virtual ICU.
+  l4_int64_t num_msis() const { return _num_msis.val(); }
+  void set_num_msis(unsigned num) { _num_msis.set(-1, num); }
 
   bool resources_fit(Device const *dev) const;
 
@@ -309,6 +316,13 @@ private:
   int rpc_add_device(L4vbus::Vbus::Rights obj, Device *parent,
                      L4::Ipc::Iostream &ios);
 
+  /// Quota for devices created on or copied to the vbus. A nullptr for
+  /// static vbuses, which cannot get devices at runtime.
+  std::shared_ptr<Quota> _dev_quota;
+  /// The object of the vbus itself, taken from the factory.
+  Lease _self;
+  /// The MSIs of the vbus, taken from the factory.
+  Lease _msis;
   Resource_set _resources;
   Sw_icu *_sw_icu;
   Int_property _num_msis;

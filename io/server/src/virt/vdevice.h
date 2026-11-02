@@ -16,6 +16,7 @@
 #include "device.h"
 #include "irqs.h"
 #include "event_source.h"
+#include "quota.h"
 #include <cassert>
 
 namespace Hw {
@@ -150,6 +151,14 @@ public:
   { return nullptr; }
 
   /**
+   * Set the quota lease that accounts for this device.
+   *
+   * The lease is returned to its quota when the device is destroyed.
+   */
+  void set_lease(Lease lease)
+  { _lease = std::move(lease); }
+
+  /**
    * Get the hardware device that is accessed through this device.
    *
    * \return The hardware device or nullptr if this device does not give
@@ -191,6 +200,7 @@ protected:
 
 private:
   Feature_list _features;
+  Lease _lease;
 };
 
 }
