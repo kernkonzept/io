@@ -34,7 +34,16 @@ Vi::Sw_icu::Sw_icu()
 
 Vi::Sw_icu::~Sw_icu()
 {
-  registry->unregister_obj(this);
+  // Clients may still hold capabilities to the IPC gate when a dynamic vbus is
+  // destroyed. Since unregister_obj() neither removes the binding between
+  // capability and thread (it can't) nor deletes the capability (it only
+  // invokes unmap), the gate would stay bound to the server thread and
+  // messages would be dispatched to the destroyed object. Delete the gate
+  // instead.
+  if (obj_cap().is_valid())
+    L4Re::Env::env()->task()->delete_obj(L4::Cap<void>(obj_cap().cap()));
+
+  registry->unregister_obj(this, false);
 }
 
 Vi::Sw_icu::Sw_irq_pin *
