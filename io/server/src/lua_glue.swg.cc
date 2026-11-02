@@ -3760,9 +3760,12 @@ static int _wrap_Generic_device_add_resource(lua_State* L) { { int SWIG_arg = 0;
     if(!SWIG_isptrtype(L,2)) SWIG_fail_arg("Generic_device::add_resource",2,"Resource *");
     if (!SWIG_IsOK(SWIG_ConvertPtr(L,1,(void**)&arg1,SWIGTYPE_p_Generic_device,0))){
       SWIG_fail_ptr("Generic_device_add_resource",1,SWIGTYPE_p_Generic_device); } 
-    if (!SWIG_IsOK(SWIG_ConvertPtr(L,2,(void**)&arg2,SWIGTYPE_p_Resource,SWIG_POINTER_DISOWN))){
-      SWIG_fail_ptr("Generic_device_add_resource",2,SWIGTYPE_p_Resource); }  Generic_device_add_resource(arg1,arg2);
-    return SWIG_arg; fail: SWIGUNUSED; }  lua_error(L); return 0; }
+    if (!SWIG_IsOK(SWIG_ConvertPtr(L, 2, (void**)&arg2, SWIGTYPE_p_Resource, SWIG_POINTER_NO_NULL))
+    || lua_islightuserdata(L, 2)) SWIG_fail_ptr("Generic_device_add_resource", 2, SWIGTYPE_p_Resource);
+    if (!((swig_lua_userdata *)lua_touserdata(L, 2))->own) { luaL_where(L, 1);
+      lua_pushfstring(L, "Error in Generic_device_add_resource: resource at argument number " "2 is owned by a device already");
+      lua_concat(L, 2); SWIG_fail; }  ((swig_lua_userdata *)lua_touserdata(L, 2))->own = 0;
+    Generic_device_add_resource(arg1,arg2); return SWIG_arg; fail: SWIGUNUSED; }  lua_error(L); return 0; }
 static int _wrap_Generic_device_nresources(lua_State* L) { { int SWIG_arg = 0; Generic_device *arg1 = (Generic_device *) 0 ;
     int result; SWIG_check_num_args("Generic_device::nresources",1,1)
     if(!SWIG_isptrtype(L,1)) SWIG_fail_arg("Generic_device::nresources",1,"Generic_device const *");

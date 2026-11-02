@@ -42,7 +42,28 @@ void dump_devs(Device *d);
 
 %include "resource.h"
 
-%apply SWIGTYPE *DISOWN { Resource *disown };
+// Take over the ownership of a resource from Lua. Fail if Lua does not own
+// the resource, e.g. because it was added to a device already. Otherwise two
+// owners would delete it. Unlike SWIG_POINTER_RELEASE, this keeps the Lua
+// handle valid.
+%typemap(in, checkfn="SWIG_isptrtype") Resource *disown
+%{
+  if (!SWIG_IsOK(SWIG_ConvertPtr(L, $input, (void**)&$1, $descriptor,
+                                 SWIG_POINTER_NO_NULL))
+      || lua_islightuserdata(L, $input))
+    SWIG_fail_ptr("$symname", $argnum, $descriptor);
+
+  if (!((swig_lua_userdata *)lua_touserdata(L, $input))->own)
+    {
+      luaL_where(L, 1);
+      lua_pushfstring(L, "Error in $symname: resource at argument number "
+                         "$argnum is owned by a device already");
+      lua_concat(L, 2);
+      SWIG_fail;
+    }
+
+  ((swig_lua_userdata *)lua_touserdata(L, $input))->own = 0;
+%}
 
 %nodefaultctor;
 %rename(Vi_dev_factory) Vi::Dev_factory;
