@@ -448,12 +448,12 @@ static void set_iobit(unsigned port)
 
 int res_get_ioport(unsigned port, int order)
 {
+  if (order < 0 || order > Log2_num_ioports || port >= Num_ioports)
+    return 0;
+
   bool map = false;
   unsigned nr_ports = 1U << order;
-
-  if (order > Log2_num_ioports
-      || port >= Num_ioports
-      || port + nr_ports > Num_ioports)
+  if (port + nr_ports > Num_ioports)
     return 0;
 
   for (unsigned i = 0; i < nr_ports; ++i)
@@ -469,7 +469,7 @@ int res_get_ioport(unsigned port, int order)
   int res = l4util_ioport_map(sigma0.cap(), port, order);
   if (res == 0)
     {
-      for (unsigned i = 0; i < (1UL << order); ++i)
+      for (unsigned i = 0; i < nr_ports; ++i)
 	set_iobit(port + i);
       return 0;
     }
