@@ -14,6 +14,7 @@
 
 #include <l4/cxx/avl_tree>
 #include <l4/cxx/bitmap>
+#include <l4/cxx/minmax>
 #include <l4/sys/ipc.h>
 #include <l4/sigma0/sigma0.h>
 
@@ -45,6 +46,8 @@ struct Phys_region
   { return phys + size - 1 < o.phys; }
   bool contains(Phys_region const &o) const noexcept
   { return o.phys >= phys && o.phys + o.size -1 <= phys + size -1; }
+  bool overlaps(Phys_region const &o) const noexcept
+  { return !(*this < o) && !(o < *this); }
   Phys_region() = default;
   Phys_region(l4_addr_t phys, l4_addr_t size) : phys(phys), size(size) {}
 };
@@ -341,6 +344,84 @@ l4_addr_t res_map_iomem(l4_uint64_t phys, l4_uint64_t size, bool cached)
     return 0;
 
   return iomem->virt + phys - iomem->phys;
+}
+
+/**
+ * Unmap the memory region [start, last] from all spaces that got it mapped
+ * from io. The mapping of io itself stays intact.
+ */
+void res_unmap_from_clients(l4_addr_t start, l4_addr_t last)
+{
+  auto task = L4Re::Env::env()->task();
+  for (;;)
+    {
+      // `last + 1` wraps to 0 if the region ends at the top of the address
+      // space. l4_fpage_max_order() copes with that because it compares
+      // against `max_addr - 1`.
+      unsigned char order = l4_fpage_max_order(L4_PAGESHIFT, start,
+                                               start, last + 1, start);
+      task->unmap(l4_fpage(start, order, L4_FPAGE_RWX), L4_FP_OTHER_SPACES);
+      l4_addr_t size = 1UL << order;
+      if (last - start < size)
+        break;
+      start += size;
+    }
+}
+
+/**
+ * Revoke the client mappings of the part of `r` that lies within `reg` and
+ * within the regions superseded by `reg`.
+ *
+ * \pre `reg` overlaps `r`.
+ */
+static void revoke_iomem(Io_region const *reg, Phys_region const &r)
+{
+  l4_addr_t first = cxx::max(reg->phys, r.phys);
+  l4_addr_t last = cxx::min(reg->phys + reg->size - 1, r.phys + r.size - 1);
+  res_unmap_from_clients(reg->virt + (first - reg->phys),
+                         reg->virt + (last - reg->phys));
+
+  // Superseded regions lie within `reg`, so only overlapping ones matter.
+  for (Io_region const *s = reg->superseded; s; s = s->next_superseded)
+    if (s->overlaps(r))
+      revoke_iomem(s, r);
+}
+
+/**
+ * Revoke the mappings of physical MMIO that other spaces obtained from io.
+ *
+ * All mappings of the given physical region are revoked, regardless of how
+ * they were obtained through res_map_iomem(). The mappings of io itself stay
+ * intact.
+ */
+void res_revoke_iomem(l4_uint64_t phys, l4_uint64_t size)
+{
+  // res_map_iomem() cannot have mapped such a region.
+  if (   !size
+      || size > std::numeric_limits<l4_umword_t>::max()
+      || phys > std::numeric_limits<l4_umword_t>::max() - size)
+    return;
+
+  Phys_region r;
+  r.phys = l4_trunc_page(phys);
+  r.size = l4_round_page(size + phys - r.phys);
+
+  l4_addr_t const last = r.phys + r.size - 1;
+  l4_addr_t addr = r.phys;
+  for (;;)
+    {
+      // The regions in `io_set` are disjoint: this finds the region that
+      // contains `addr` or else the next one above it.
+      Io_region const *reg = io_set.lower_bound_node(Phys_region(addr, 1));
+      if (!reg || reg->phys > last)
+        break;
+
+      revoke_iomem(reg, r);
+
+      if (reg->phys + reg->size - 1 >= last)
+        break;
+      addr = reg->phys + reg->size;
+    }
 }
 
 #if defined(ARCH_amd64) || defined(ARCH_x86)

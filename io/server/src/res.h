@@ -18,3 +18,5 @@ static inline int res_get_ioport(unsigned, int) { return -L4_ENOSYS; }
 #endif
 
 l4_addr_t res_map_iomem(l4_uint64_t phys, l4_uint64_t size, bool cached = false);
+void res_revoke_iomem(l4_uint64_t phys, l4_uint64_t size);
+void res_unmap_from_clients(l4_addr_t start, l4_addr_t last);
