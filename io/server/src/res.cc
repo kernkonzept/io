@@ -56,6 +56,41 @@ struct Io_region : public Phys_region, public cxx::Avl_tree_node
   mutable cxx::Bitmap_base pages;
   cxx::Bitmap_base cached;
 
+  /*
+   * Regions can be replaced by bigger regions. They lie completely within that
+   * region because everything is log2 aligned and sized. Their areas stay
+   * mapped because callers of res_map_iomem() may still use addresses in them.
+   * Clients may have obtained mappings from them as well, so they are needed
+   * to revoke these mappings.
+   *
+   * The superseded regions form a tree structure. The `superseded` pointer
+   * points to a list head of regions that were replaced by this region.
+   * Because multiple regions can be replaced, they form a single linked list
+   * through `next_superseded`. Those replaced regions could have replaced
+   * other regions before.
+   *
+   *     +------------------------------------------------------+
+   *     |                                                      |
+   *     +------------------------------------------------------+
+   *       |
+   *     [superseded]
+   *       V
+   *     +---+                    +-----------------------------+
+   *     |   |-[next_superseded]->|                             |
+   *     +---+                    +-----------------------------+
+   *                                |
+   *                              [superseded]
+   *                                V
+   *                              +---+                     +---+
+   *                              |   | -[next_superseded]->|   |
+   *                              +---+                     +---+
+   */
+
+  /// First region that was superseded by this region.
+  Io_region *superseded = nullptr;
+  /// Next region that was replaced by the same region.
+  Io_region *next_superseded = nullptr;
+
   Io_region() : virt(0), pages(nullptr), cached(nullptr) {}
   Io_region(Phys_region const &pr)
   : Phys_region(pr), virt(0), pages(nullptr), cached(nullptr)
@@ -193,67 +228,63 @@ l4_addr_t res_map_iomem(l4_uint64_t phys, l4_uint64_t size, bool cached)
   while ((1UL << p2size) < (size + (phys - l4_trunc_size(phys, p2size))))
     ++p2size;
 
-  Io_region *iomem = 0;
   Phys_region r;
   r.phys = l4_trunc_page(phys);
   r.size = l4_round_page(size + phys - r.phys);
 
-  // we need to look for proper aligned and sized regions here
-  Phys_region io_reg(l4_trunc_size(phys, p2size), 1UL << p2size);
-
-  while (1)
+  // The regions are disjoint. So a region that contains `r` is the only one
+  // that overlaps `r`.
+  Io_region *iomem = io_set.find_node(r);
+  if (!iomem || !iomem->contains(r))
     {
-      Io_region *reg = io_set.find_node(io_reg);
-      if (!reg)
-	{
-	  auto region = std::make_unique<Io_region>(io_reg);
+      // we need to look for proper aligned and sized regions here
+      Phys_region io_reg(l4_trunc_size(phys, p2size), 1UL << p2size);
 
-          // start searching for virtual region at L4_PAGESIZE
+      auto region = std::make_unique<Io_region>(io_reg);
+
+      // start searching for virtual region at L4_PAGESIZE
 #ifdef CONFIG_MMU
-	  region->virt = L4_PAGESIZE;
-	  int res = L4Re::Env::env()->rm()->reserve_area(&region->virt,
-	      region->size, L4Re::Rm::F::Search_addr, p2size);
+      region->virt = L4_PAGESIZE;
+      int res = L4Re::Env::env()->rm()->reserve_area(&region->virt,
+          region->size, L4Re::Rm::F::Search_addr, p2size);
 #else
-	  region->virt = region->phys;
-	  int res = L4Re::Env::env()->rm()->reserve_area(&region->virt,
-	      region->size, L4Re::Rm::Flags(0), p2size);
+      region->virt = region->phys;
+      int res = L4Re::Env::env()->rm()->reserve_area(&region->virt,
+          region->size, L4Re::Rm::Flags(0), p2size);
 #endif
 
-	  if (res < 0)
-	    return 0;
+      if (res < 0)
+        return 0;
 
-	  l4_size_t bytes
-	    = cxx::Bitmap_base::bit_buffer_bytes(region->size >> Page_shift);
-          region->pages = cxx::Bitmap_base(malloc(bytes));
-          region->cached = cxx::Bitmap_base(malloc(bytes));
-          if (!region->pages.bit_buffer() || !region->cached.bit_buffer())
-            {
-              L4Re::Env::env()->rm()->free_area(region->virt);
-              return 0;
-            }
+      l4_size_t bytes
+        = cxx::Bitmap_base::bit_buffer_bytes(region->size >> Page_shift);
+      region->pages = cxx::Bitmap_base(malloc(bytes));
+      region->cached = cxx::Bitmap_base(malloc(bytes));
+      if (!region->pages.bit_buffer() || !region->cached.bit_buffer())
+        {
+          L4Re::Env::env()->rm()->free_area(region->virt);
+          return 0;
+        }
 
-	  memset(region->pages.bit_buffer(), 0, bytes);
-	  memset(region->cached.bit_buffer(), 0, bytes);
+      memset(region->pages.bit_buffer(), 0, bytes);
+      memset(region->cached.bit_buffer(), 0, bytes);
 
-	  // the set owns the region from now on
-	  iomem = region.release();
-	  io_set.insert(iomem);
+      // All regions are log2-sized and log2-aligned. None of them contains
+      // `r`, so the regions that overlap `io_reg` lie within it.
+      while (Io_region *reg = io_set.find_node(io_reg))
+        {
+          io_set.remove(*reg);
+          reg->next_superseded = region->superseded;
+          region->superseded = reg;
+        }
 
-	  d_printf(DBG_DEBUG, "new iomem region: p=%014lx v=%014lx s=%lx (bmb=%p)\n",
-                   iomem->phys, iomem->virt, iomem->size,
-                   iomem->pages.bit_buffer());
-	  break;
-	}
-      else if (reg->contains(r))
-	{
-	  iomem = reg;
-	  break;
-	}
-      else
-	{
-	  io_set.remove(*reg);
-	  delete reg;
-	}
+      // the set owns the region from now on
+      iomem = region.release();
+      io_set.insert(iomem);
+
+      d_printf(DBG_DEBUG, "new iomem region: p=%014lx v=%014lx s=%lx (bmb=%p)\n",
+               iomem->phys, iomem->virt, iomem->size,
+               iomem->pages.bit_buffer());
     }
 
   l4_addr_t min = 0, max;
