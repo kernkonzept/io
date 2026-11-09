@@ -18,7 +18,7 @@ namespace Hw { namespace Pci {
 class Saved_cap
 {
 public:
-  explicit Saved_cap(unsigned pos) : _reg(pos) {}
+  explicit Saved_cap(unsigned reg) : _reg(reg) {}
   virtual ~Saved_cap() = 0;
   void save(Config cfg) { _save(cfg + _reg); }
   void restore(Config cfg) { _restore(cfg + _reg); }

@@ -18,8 +18,8 @@ namespace {
 class Saved_acs_cap : public Hw::Pci::Saved_cap
 {
 public:
-  explicit Saved_acs_cap(unsigned offset)
-  : Hw::Pci::Saved_cap(offset) {}
+  explicit Saved_acs_cap(unsigned reg)
+  : Hw::Pci::Saved_cap(reg) {}
 
 private:
   enum Regs

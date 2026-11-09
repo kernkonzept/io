@@ -17,8 +17,8 @@ namespace {
 class Saved_msi_cap : public Hw::Pci::Saved_cap
 {
 public:
-  explicit Saved_msi_cap(unsigned pos)
-  : Hw::Pci::Saved_cap(pos) {}
+  explicit Saved_msi_cap(unsigned reg)
+  : Hw::Pci::Saved_cap(reg) {}
 
 private:
   enum
