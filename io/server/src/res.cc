@@ -477,4 +477,32 @@ int res_get_ioport(unsigned port, int size)
   return res;
 }
 
+/**
+ * Unmap the I/O ports from all spaces that got them mapped from io.
+ *
+ * The I/O ports of io itself stay intact.
+ *
+ * \param port  The first port to revoke
+ * \param size  Number of ports
+ */
+void res_revoke_ioport(unsigned port, unsigned size)
+{
+  if (size == 0 || port >= Num_ioports)
+    return;
+
+  l4_addr_t start = port;
+  l4_addr_t last = port + cxx::min(Num_ioports - port, size) - 1;
+  auto task = L4Re::Env::env()->task();
+  for (;;)
+    {
+      unsigned char order = l4_fpage_max_order(0, start, start, last + 1,
+                                               start);
+      task->unmap(l4_iofpage(start, order), L4_FP_OTHER_SPACES);
+      l4_addr_t unmap_size = 1UL << order;
+      if (last - start < unmap_size)
+        break;
+      start += unmap_size;
+    }
+}
+
 #endif
