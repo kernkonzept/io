@@ -449,12 +449,12 @@ static void set_iobit(unsigned port)
 int res_get_ioport(unsigned port, int order)
 {
   if (order < 0 || order > Log2_num_ioports || port >= Num_ioports)
-    return 0;
+    return -L4_EINVAL;
 
   bool map = false;
   unsigned nr_ports = 1U << order;
   if (port + nr_ports > Num_ioports)
-    return 0;
+    return -L4_EINVAL;
 
   for (unsigned i = 0; i < nr_ports; ++i)
     if (!get_iobit(port + i))
