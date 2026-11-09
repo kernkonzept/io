@@ -189,31 +189,6 @@ private:
   static bool handle_acs_cap(Dev *dev, Extended_cap cap);
 
 public:
-  enum Cfg_status
-  {
-    CS_cap_list = 0x10, // ro
-    CS_66_mhz   = 0x20, // ro
-    CS_fast_back2back_cap        = 0x00f0,
-    CS_master_data_paritey_error = 0x0100,
-    CS_devsel_timing_fast        = 0x0000,
-    CS_devsel_timing_medium      = 0x0200,
-    CS_devsel_timing_slow        = 0x0400,
-    CS_sig_target_abort          = 0x0800,
-    CS_rec_target_abort          = 0x1000,
-    CS_rec_master_abort          = 0x2000,
-    CS_sig_system_error          = 0x4000,
-    CS_detected_parity_error     = 0x8000,
-  };
-
-  enum Cfg_command
-  {
-    CC_io          = 0x0001,
-    CC_mem         = 0x0002,
-    CC_bus_master  = 0x0004,
-    CC_serr        = 0x0100,
-    CC_int_disable = 0x0400,
-  };
-
   Resource *bar(int b) const override
   {
     return _bars[b].get();

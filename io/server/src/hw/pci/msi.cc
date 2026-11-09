@@ -140,9 +140,9 @@ Msi_res::setup_cap(l4_uint16_t ctl, l4_uint16_t cmd)
   auto c = _dev->config();
 
   // disable INTx if not already
-  if (!(cmd & Hw::Pci::Dev::CC_int_disable))
+  if (!(cmd & Hw::Pci::Config::CC_int_disable))
     c.write<l4_uint16_t>(Hw::Pci::Config::Command,
-                         cmd | Hw::Pci::Dev::CC_int_disable);
+                         cmd | Hw::Pci::Config::CC_int_disable);
 
   c.write<l4_uint32_t>(_cap + 4, _msg.msi_addr);
 
@@ -209,16 +209,16 @@ Msi_res::filter_cmd_read(l4_uint32_t cmd)
   if (!this->irq())
     {
       // disable INTx if not already
-      if (!(cmd & Hw::Pci::Dev::CC_int_disable))
+      if (!(cmd & Hw::Pci::Config::CC_int_disable))
         c.write<l4_uint16_t>(Hw::Pci::Config::Command,
-                             cmd | Hw::Pci::Dev::CC_int_disable);
+                             cmd | Hw::Pci::Config::CC_int_disable);
 
       // no transparent MSI bound, nothing to check
       return cmd;
     }
 
   l4_uint16_t ctl = c.read<l4_uint16_t>(_cap + 2);
-  if (!(cmd & Hw::Pci::Dev::CC_int_disable) || !(ctl & 1))
+  if (!(cmd & Hw::Pci::Config::CC_int_disable) || !(ctl & 1))
     // MSI was disabled, rewrite the MSI cap
     setup_cap(ctl, cmd);
 
@@ -230,16 +230,16 @@ Msi_res::filter_cmd_write(l4_uint16_t cmd, l4_uint16_t ocmd)
 {
   if (!this->irq())
     {
-      cmd |= Hw::Pci::Dev::CC_int_disable;
+      cmd |= Hw::Pci::Config::CC_int_disable;
       return cmd;
     }
 
   l4_uint16_t ctl = _dev->config(_cap).read<l4_uint16_t>(2);
-  if (!(ocmd & Hw::Pci::Dev::CC_int_disable) || !(ctl & 1))
+  if (!(ocmd & Hw::Pci::Config::CC_int_disable) || !(ctl & 1))
     // MSI was disabled, rewrite the MSI cap
     setup_cap(ctl, ocmd);
 
-  cmd |= Hw::Pci::Dev::CC_int_disable;
+  cmd |= Hw::Pci::Config::CC_int_disable;
   return cmd;
 }
 

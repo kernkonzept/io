@@ -608,7 +608,7 @@ Hw::Pci::Dev::discover_pci_caps()
   auto c = config();
     {
       l4_uint16_t status = c.read<l4_uint16_t>(Hw::Pci::Config::Status);
-      if (!(status & CS_cap_list))
+      if (!(status & Hw::Pci::Config::CS_cap_list))
         return;
     }
 

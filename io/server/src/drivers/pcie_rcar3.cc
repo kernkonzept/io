@@ -655,7 +655,7 @@ Rcar3_pcie_bridge::init()
   // Enable the bus master bit at the PCI host bridge.
   l4_uint32_t cmd;
   cfg_read(Cfg_addr(0, 0, 0, 0x04), &cmd, Hw::Pci::Cfg_short);
-  cmd |= Hw::Pci::Dev::CC_bus_master;
+  cmd |= Hw::Pci::Config::CC_bus_master;
   cfg_write(Cfg_addr(0, 0, 0, 0x04), cmd, Hw::Pci::Cfg_short);
 }
 
