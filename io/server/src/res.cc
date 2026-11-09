@@ -446,12 +446,12 @@ static void set_iobit(unsigned port)
   iobitmap[port / L4_MWORD_BITS] |= (1UL << (port % L4_MWORD_BITS));
 }
 
-int res_get_ioport(unsigned port, int size)
+int res_get_ioport(unsigned port, int order)
 {
   bool map = false;
-  unsigned nr_ports = 1U << size;
+  unsigned nr_ports = 1U << order;
 
-  if (size > Log2_num_ioports
+  if (order > Log2_num_ioports
       || port >= Num_ioports
       || port + nr_ports > Num_ioports)
     return 0;
@@ -466,10 +466,10 @@ int res_get_ioport(unsigned port, int size)
   if (!map)
     return 0;
 
-  int res = l4util_ioport_map(sigma0.cap(), port, size);
+  int res = l4util_ioport_map(sigma0.cap(), port, order);
   if (res == 0)
     {
-      for (unsigned i = 0; i < (1UL << size); ++i)
+      for (unsigned i = 0; i < (1UL << order); ++i)
 	set_iobit(port + i);
       return 0;
     }

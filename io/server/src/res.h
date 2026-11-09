@@ -12,7 +12,7 @@
 int res_init();
 
 #if defined(ARCH_x86) || defined(ARCH_amd64)
-int res_get_ioport(unsigned port, int size);
+int res_get_ioport(unsigned port, int order);
 void res_revoke_ioport(unsigned port, unsigned size);
 #else
 static inline int res_get_ioport(unsigned, int) { return -L4_ENOSYS; }
