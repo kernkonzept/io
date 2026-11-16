@@ -221,8 +221,8 @@ namespace Pci {
           return 1;
         }
 
-      l4_uint32_t a = static_cast<l4_uint32_t>(r->alignment());
-      for (; order < 32 && (a >> order); ++order)
+      l4_uint64_t a = r->alignment();
+      for (; order < 64 && (a >> order); ++order)
         ;
 
       set(bar, type | r->start(), order);
