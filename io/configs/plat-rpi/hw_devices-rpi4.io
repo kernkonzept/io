@@ -72,7 +72,7 @@ Io.hw_add_devices(function()
     Resource.irq5 = Res.irq(32 + 0x55, Io.Resource.Irq_type_level_high);
     Resource.irq6 = Res.irq(32 + 0x56, Io.Resource.Irq_type_level_high);
     Resource.irq7 = Res.irq(32 + 0x57, Io.Resource.Irq_type_level_high);
-    Resource.irq9 = Res.irq(32 + 0x58, Io.Resource.Irq_type_level_high);
+    Resource.irq8 = Res.irq(32 + 0x58, Io.Resource.Irq_type_level_high);
   end) -- dma@7e007000
 
   ethernet_7d580000 = Io.Hw.Device(function()
