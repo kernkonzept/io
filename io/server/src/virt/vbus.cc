@@ -962,12 +962,36 @@ Vi::System_bus::inhibitor_signal(l4_umword_t id)
   put(ev);
 }
 
+/**
+ * Assign handles to a device that was added to the vbus.
+ *
+ * Handles are assigned in depth-first order to the device and all of its
+ * child devices that do not have a handle yet.
+ */
 void
-Vi::System_bus::finalize()
+Vi::System_bus::device_added(Device *dev)
 {
-  request_child_resources();
-  allocate_pending_child_resources();
-  assign_device_handles();
+  if (dev->depth() > L4VBUS_MAX_DEPTH)
+    return;
+
+  assign_handle(dev);
+
+  if (dev->depth() == L4VBUS_MAX_DEPTH)
+    return;
+
+  for (auto d = dev->begin(L4VBUS_MAX_DEPTH - dev->depth()); d != end(); ++d)
+    assign_handle(*d);
+}
+
+/// Assign a handle to `dev` if it does not have one yet.
+void
+Vi::System_bus::assign_handle(Device *dev)
+{
+  if (dev->handle() >= 0)
+    return;
+
+  dev->set_handle(_devices_by_id.size());
+  _devices_by_id.push_back(dev);
 }
 
 /**
@@ -1032,15 +1056,18 @@ Vi::System_bus::resources_fit(Device const *dev) const
 }
 
 /**
- * Make a device usable that was added to the vbus at runtime.
+ * Make a device usable that was added to the vbus.
  *
- * Requests the resources of the device and allocates its MSIs. Assigns a
- * handle to the device and to all devices that were created on the way, e.g.
- * GPIO controllers.
+ * Requests the resources of the device and its child devices and allocates
+ * their MSIs. At startup, this is called once for the whole vbus after it
+ * has been configured. Devices that are added at runtime need the same
+ * treatment for themselves.
  *
- * \param dev  The new device. It is part of the vbus already.
+ * \param dev  The new device or the vbus itself. It is part of the vbus
+ *             already.
  *
- * \pre The resources of the device fit into the vbus, see resources_fit().
+ * \pre For a device that is added at runtime, the resources of the device
+ *      fit into the vbus, see resources_fit().
  */
 void
 Vi::System_bus::attach_device(Device *dev)
@@ -1048,17 +1075,4 @@ Vi::System_bus::attach_device(Device *dev)
   dev->request_resources();
   dev->request_child_resources();
   dev->allocate_pending_resources();
-  assign_device_handles();
-}
-
-/// Assign a handle to all devices of the vbus that do not have one yet.
-void
-Vi::System_bus::assign_device_handles()
-{
-  for (auto d = begin(L4VBUS_MAX_DEPTH); d != end(); ++d)
-    if (d->handle() < 0)
-      {
-        d->set_handle(_devices_by_id.size());
-        _devices_by_id.push_back(*d);
-      }
 }

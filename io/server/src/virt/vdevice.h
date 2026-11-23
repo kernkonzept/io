@@ -115,6 +115,17 @@ public:
   Device *next() const override { return _dt.next(); }
   int depth() const override { return _dt.depth(); }
 
+  int add_child(std::unique_ptr<Device> &&c) override;
+
+  /**
+   * Notification that a device was added to the tree below this device.
+   *
+   * Called on the root device of the tree whenever a device is added
+   * somewhere in the tree. The device may have child devices already.
+   */
+  virtual void device_added(Device *)
+  {}
+
   virtual Io::Event_source_infos const *get_event_infos() const
   { return 0; }
 

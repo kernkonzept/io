@@ -22,6 +22,18 @@ Vi::Device::dump(int indent) const
   printf("%*.s%s: [%s]\n", indent, " ", name(), type_name());
 }
 
+int
+Vi::Device::add_child(std::unique_ptr<Device> &&c)
+{
+  Device *d = c.get();
+  int ret = Device_tree_mixin<Device>::add_child(std::move(c));
+  if (ret < 0)
+    return ret;
+
+  get_root()->device_added(d);
+  return ret;
+}
+
 bool
 Vi::Device::resource_allocated(Resource const *r) const
 {

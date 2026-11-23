@@ -152,7 +152,6 @@ public:
   Resource_set const *resource_set() const { return &_resources; }
   Sw_icu *sw_icu() const { return _sw_icu; }
   void sw_icu(Sw_icu *icu) { _sw_icu = icu; }
-  void finalize();
 
   bool resources_fit(Device const *dev) const;
   void attach_device(Device *dev);
@@ -232,6 +231,8 @@ public:
   bool dev_notify(Device const *dev, unsigned type,
                   unsigned event, unsigned value, bool syn) override;
 
+  void device_added(Device *dev) override;
+
   void inhibitor_signal(l4_umword_t id) override;
 
   void reset_dma_domains();
@@ -287,7 +288,7 @@ private:
 
   int dispatch_generic(L4vbus::Vbus::Rights obj, Device *dev, l4_uint32_t func, L4::Ipc::Iostream &ios);
 
-  void assign_device_handles();
+  void assign_handle(Device *dev);
   bool add_resource_to_bus(std::shared_ptr<Resource> const &r);
   static bool add_resource_to_set(Resource_set *rs,
                                   std::shared_ptr<Resource> const &r);
