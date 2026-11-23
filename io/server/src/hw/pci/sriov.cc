@@ -54,12 +54,14 @@ Hw::Pci::Sr_iov_feature::Sr_iov_feature(Hw::Pci::Dev *dev, l4_uint16_t cap_ofs)
       _ari_capable = true;
     }
 
-  // We do not support dependencies between PFs.
+  // We do not support dependencies between PFs. The link holds a Function
+  // Number, which has 8 bits with ARI and 3 bits without.
   auto fn_dep = cap.read<Hw::Pci::Sr_iov_cap::Fn_dep>();
-  if (fn_dep.v != cap.addr().devfn())
+  unsigned fn = _ari_capable ? cap.addr().devfn() : cap.addr().fn();
+  if (fn_dep.v != fn)
     {
       d_printf(DBG_WARN, "SR-IOV: PF 0x%02x depends on other PF 0x%02x: disable\n",
-               cap.addr().devfn(), fn_dep.v);
+               fn, fn_dep.v);
       _total_vfs.v = 0;
       return;
     }
