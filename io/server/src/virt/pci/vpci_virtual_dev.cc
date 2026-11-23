@@ -83,7 +83,8 @@ Vi::Pci_dummy::Function::Function()
   _h = &_cfg_space[0];
   _h_len = sizeof(_cfg_space);
 
-  cfg_hdr()->hdr_type = 0x80;
+  cfg_hdr()->hdr_type = Hw::Pci::Config::HT_normal
+                        | Hw::Pci::Config::HT_multi_function;
   cfg_hdr()->vendor_device = 0x02000400;
   cfg_hdr()->status = 0;
   cfg_hdr()->class_rev = 0x36440000;

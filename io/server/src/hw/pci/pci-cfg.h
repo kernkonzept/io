@@ -253,6 +253,15 @@ public:
     CS_detected_parity_error     = 0x8000,
   };
 
+  enum Cfg_header_type
+  {
+    HT_normal         = 0x00,
+    HT_pci_bridge     = 0x01,
+    HT_cardbus_bridge = 0x02,
+    HT_mask           = 0x7f,
+    HT_multi_function = 0x80,
+  };
+
   enum Cfg_command
   {
     CC_io          = 0x0001,

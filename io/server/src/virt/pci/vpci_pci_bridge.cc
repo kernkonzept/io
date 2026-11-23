@@ -21,7 +21,7 @@ Vi::Pci_to_pci_bridge::Function::Function(Pci_to_pci_bridge *bridge)
   _h = &_cfg_space[0];
   _h_len = sizeof(_cfg_space);
 
-  cfg_hdr()->hdr_type = 1;
+  cfg_hdr()->hdr_type = Hw::Pci::Config::HT_pci_bridge;
   cfg_hdr()->vendor_device = 0x02000400;
   cfg_hdr()->status = 0;
   cfg_hdr()->class_rev = 0x06040000;

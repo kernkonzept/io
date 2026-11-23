@@ -461,7 +461,7 @@ create_pci_pci_bridge(Hw::Pci::Bridge_if *bridge,
                       Hw::Pci::Config_cache const &cc,
                       Hw::Device *hw)
 {
-  if (cc.type() != 1)
+  if (cc.type() != Hw::Pci::Config::HT_pci_bridge)
     {
       d_printf(DBG_WARN,
                "ignoring PCI-PCI bridge with invalid header type: %u (%08x)\n",
@@ -515,7 +515,7 @@ create_pci_bridge(Hw::Pci::Bridge_if *bridge,
       d_printf(DBG_WARN, "ignoring CardBus bridge: %08x\n", hw->adr());
       return nullptr;
     default:
-      if (cc.type() != 0)
+      if (cc.type() != Hw::Pci::Config::HT_normal)
         {
           d_printf(DBG_WARN,
                    "ignoring PCI bridge with invalid header type: %u (%08x)\n",

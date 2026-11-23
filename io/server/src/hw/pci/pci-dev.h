@@ -45,16 +45,17 @@ public:
 
   int vendor() const { return vendor_device & 0xffff; }
   int device() const { return (vendor_device >> 16) & 0xffff; }
-  bool is_multi_function() const { return hdr_type & 0x80; }
+  bool is_multi_function() const
+  { return hdr_type & Config::HT_multi_function; }
 
-  int type() const { return hdr_type & 0x7f; }
+  l4_uint8_t type() const { return hdr_type & Config::HT_mask; }
   int nbars() const
   {
     switch (type())
       {
-      case 0: return 6;
-      case 1: return 2;
-      case 2: return 1;
+      case Config::HT_normal: return 6;
+      case Config::HT_pci_bridge: return 2;
+      case Config::HT_cardbus_bridge: return 1;
       default: return 0;
       }
   }

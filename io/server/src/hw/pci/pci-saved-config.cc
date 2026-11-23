@@ -74,7 +74,8 @@ Hw::Pci::Saved_config::restore(Hw::Pci::If *dev)
   if (pcie)
     pcie->restore(cfg);
 
-  if ((read<l4_uint8_t>(Hw::Pci::Config::Header_type) & 0x7f) == 0)
+  if ((read<l4_uint8_t>(Hw::Pci::Config::Header_type)
+       & Hw::Pci::Config::HT_mask) == Hw::Pci::Config::HT_normal)
     {
       restore_cfg_range(cfg, _regs.w, 10, 15);
       restore_cfg_range(cfg, _regs.w, 4, 9, 10); //< BARs

@@ -72,16 +72,16 @@ Hw::Pci::Config_cache::fill(l4_uint32_t _vendor_device,
 
   switch (type())
     {
-    case 0:
+    case Hw::Pci::Config::HT_normal:
       subsys_ids = c.read<l4_uint32_t>(Hw::Pci::Config::Subsys_vendor);
       cap_list = Hw::Pci::Config::Capability_ptr;
       break;
 
-    case 1: // PCI-PCI bridge
+    case Hw::Pci::Config::HT_pci_bridge:
       cap_list = Hw::Pci::Config::Capability_ptr;
       break;
 
-    case 2: // PCI-CardBus bridge
+    case Hw::Pci::Config::HT_cardbus_bridge:
       subsys_ids = c.read<l4_uint32_t>(Hw::Pci::Config::Cb_subsystem_vendor);
       cap_list = Hw::Pci::Config::Cb_capability_ptr;
       break;
@@ -434,11 +434,11 @@ Hw::Pci::Dev::find_pci_cap(unsigned char id)
 
   switch (cfg.type())
     {
-    case 0:
-    case 1:
+    case Hw::Pci::Config::HT_normal:
+    case Hw::Pci::Config::HT_pci_bridge:
       cap_ptr = Hw::Pci::Config::Capability_ptr;
       break;
-    case 2:
+    case Hw::Pci::Config::HT_cardbus_bridge:
       cap_ptr = Hw::Pci::Config::Cb_capability_ptr;
       break;
     default:
@@ -676,7 +676,8 @@ void
 Hw::Pci::Dev::discover_expansion_rom()
 {
   l4_uint32_t v, x;
-  unsigned rom_register = (cfg.type() == 0) ? 12 * 4 : 14 * 4;
+  unsigned rom_register =
+    (cfg.type() == Hw::Pci::Config::HT_normal) ? 12 * 4 : 14 * 4;
 
   auto c = config();
 
