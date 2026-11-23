@@ -351,6 +351,7 @@ Io.hw_add_devices(function()
             -- /soc@0/bus@30800000/crypto@30900000/jr@2000 (4)
             jr_2000 = Io.Hw.Device(function()
               compatible    = { "fsl,sec-v4.0-job-ring" };
+              Property.flags = Io.Hw_device_DF_dma_supported;
               --                      [0x00002000, 0x00001000]
               Resource.reg0 = reg_mmio(0x30902000, 0x00001000);
               Resource.irq0 = reg_irq(0x0, 0x6a, 0x4);
