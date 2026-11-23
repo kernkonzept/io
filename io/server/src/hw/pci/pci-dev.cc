@@ -48,7 +48,8 @@ Hw::Pci::Config_cache::_discover_pci_caps(Hw::Pci::Config const &c)
 
         case Hw::Pci::Cap::Pcie:
           pcie_cap = cap_ptr;
-          pcie_type = (c.read<l4_uint16_t>(pcie_cap + 2) >> 4) & 0xf;
+          pcie_type =
+            (c + pcie_cap).read<Hw::Pci::Pcie_cap::Caps>().port_type();
           break;
 
         default:

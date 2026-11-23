@@ -38,6 +38,20 @@ struct Capability
 
 struct Pcie_cap : Capability
 {
+  /// Device/Port Type in the PCI Express Capabilities register.
+  enum Port_type
+  {
+    Root_port          = 0x4,
+    Upstream_port      = 0x5,
+    Downstream_port    = 0x6,
+    Pcie_to_pci_bridge = 0x7,
+  };
+
+  struct Caps : R<0x02, l4_uint16_t>
+  {
+    CXX_BITFIELD_MEMBER( 4,  7, port_type, v);
+  };
+
   struct Dev_caps2 : R<0x24, l4_uint32_t>
   {
     CXX_BITFIELD_MEMBER( 5,  5, ari_forwarding_supported, v);

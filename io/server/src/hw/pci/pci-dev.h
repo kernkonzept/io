@@ -8,6 +8,7 @@
 #pragma once
 
 #include "pci-if.h"
+#include "pci-caps.h"
 #include "pci-cfg.h"
 #include "pci-saved-config.h"
 
@@ -219,7 +220,7 @@ public:
     // ATS, we can be safely imply the behaviour of not reflecting traffic.
     if (   cfg.base_class() == 0x6                // bridge
         && cfg.sub_class()  == 0x4                // PCI-to-PCI bridge
-        && cfg.pcie_cap && cfg.pcie_type == 0x4)  // PCIe root port
+        && cfg.pcie_cap && cfg.pcie_type == Hw::Pci::Pcie_cap::Root_port)
       _acs_upstream_fwd = true;
   }
 

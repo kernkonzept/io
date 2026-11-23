@@ -475,16 +475,16 @@ create_pci_pci_bridge(Hw::Pci::Bridge_if *bridge,
     {
       switch (cc.pcie_type)
         {
-        case 0x4: // Root Port of PCI Express Root Complex
-        case 0x6: // Downstream Port of PCI Express Switch
+        case Hw::Pci::Pcie_cap::Root_port:
+        case Hw::Pci::Pcie_cap::Downstream_port:
           b = std::make_shared<Hw::Pci::Pcie_downstream_port>(hw, bridge, cc);
           break;
 
-        case 0x5: // Upstream Port of PCI Express Switch
+        case Hw::Pci::Pcie_cap::Upstream_port:
           b = std::make_shared<Hw::Pci::Pcie_upstream_port>(hw, bridge, cc);
           break;
 
-        case 0x7: // PCI Express to PCI/PCI-X bridge
+        case Hw::Pci::Pcie_cap::Pcie_to_pci_bridge:
           b = std::make_shared<Hw::Pci::Pcie_bridge>(hw, bridge, cc);
           break;
 
