@@ -83,7 +83,7 @@ struct Pm_cap : Capability
 
   struct Pmcsr : R<0x04, l4_uint16_t>
   {
-    CXX_BITFIELD_MEMBER( 0,  2, state, v);
+    CXX_BITFIELD_MEMBER( 0,  1, state, v);
     CXX_BITFIELD_MEMBER( 3,  3, no_soft_reset, v);
     CXX_BITFIELD_MEMBER( 8,  8, pme_enable, v);
     CXX_BITFIELD_MEMBER( 9, 12, data_sel, v);
