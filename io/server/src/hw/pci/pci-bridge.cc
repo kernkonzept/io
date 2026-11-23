@@ -199,7 +199,8 @@ Hw::Pci::Bridge::setup_children(Hw::Device *)
 
   // Enable forwarding of secondary interface SERR# assertions.
   l4_uint16_t v = c.read<l4_uint16_t>(Hw::Pci::Config::Bridge_control);
-  c.write<l4_uint16_t>(Hw::Pci::Config::Bridge_control, (v | 0x2));
+  c.write<l4_uint16_t>(Hw::Pci::Config::Bridge_control,
+                       v | Hw::Pci::Config::BC_serr);
 }
 
 void

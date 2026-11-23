@@ -262,6 +262,11 @@ public:
     HT_multi_function = 0x80,
   };
 
+  enum Cfg_bridge_control
+  {
+    BC_serr                = 0x0002,
+  };
+
   enum Cfg_command
   {
     CC_io          = 0x0001,
