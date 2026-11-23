@@ -56,3 +56,14 @@ Io.hw_add_devices(function()
   end);
 
 end)
+
+-- Add all 32 default virtio mmio regions defined by QEMU to the system bus.
+
+for i = 0, 31 do
+  Io.Dt.add_child(Io.system_bus(), 'virtio_mmio_'..i, Hw.Device(function()
+    compatible = {"virtio,mmio"};
+    Property.flags = Io.Hw_device_DF_dma_supported;
+    Resource.reg0 = Res.mmio(0xa000000 + i * 0x200, 0xa000000 + i * 0x200 + 0x1ff);
+    Resource.irq0 = Res.irq(0x20 + 0x10 + i, Io.Resource.Irq_type_level_high);
+   end));
+end
