@@ -18,7 +18,7 @@ class Saved_msi_cap : public Hw::Pci::Saved_cap
 {
 public:
   explicit Saved_msi_cap(unsigned pos)
-  : Hw::Pci::Saved_cap(Hw::Pci::Cap::Msi, pos) {}
+  : Hw::Pci::Saved_cap(pos) {}
 
 private:
   enum

@@ -11,16 +11,6 @@
 // there is some stray l4_sleep in the code used during config space restore
 #include <l4/util/util.h>
 
-Hw::Pci::Saved_cap *
-Hw::Pci::Saved_config::find_cap(l4_uint8_t type)
-{
-  for (auto const &c : _caps)
-    if (c->type() == type)
-      return c.get();
-
-  return 0;
-}
-
 void
 Hw::Pci::Saved_config::save(Hw::Pci::If *dev)
 {
@@ -66,13 +56,7 @@ restore_cfg_range(Hw::Pci::Config cfg, l4_uint32_t *saved,
 void
 Hw::Pci::Saved_config::restore(Hw::Pci::If *dev)
 {
-  Hw::Pci::Saved_cap *pcie = find_cap(Hw::Pci::Cap::Pcie);
-
   auto cfg = dev->config();
-
-  // PCI express state must be restored first
-  if (pcie)
-    pcie->restore(cfg);
 
   if ((read<l4_uint8_t>(Hw::Pci::Config::Header_type)
        & Hw::Pci::Config::HT_mask) == Hw::Pci::Config::HT_normal)
@@ -86,7 +70,5 @@ Hw::Pci::Saved_config::restore(Hw::Pci::If *dev)
     restore_cfg_range(cfg, _regs.w, 0, 15);
 
   for (auto const &c : _caps)
-    // skip the PCI express state (already restored)
-    if (c->type() != Hw::Pci::Cap::Pcie)
-      c->restore(cfg);
+    c->restore(cfg);
 }

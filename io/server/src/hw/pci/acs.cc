@@ -19,7 +19,7 @@ class Saved_acs_cap : public Hw::Pci::Saved_cap
 {
 public:
   explicit Saved_acs_cap(unsigned offset)
-  : Hw::Pci::Saved_cap(Hw::Pci::Extended_cap::Acs, offset) {}
+  : Hw::Pci::Saved_cap(offset) {}
 
 private:
   enum Regs

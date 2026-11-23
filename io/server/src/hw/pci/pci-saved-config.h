@@ -18,17 +18,15 @@ namespace Hw { namespace Pci {
 class Saved_cap
 {
 public:
-  Saved_cap(l4_uint8_t type, unsigned pos) : _type(type), _reg(pos) {}
+  explicit Saved_cap(unsigned pos) : _reg(pos) {}
   virtual ~Saved_cap() = 0;
   void save(Config cfg) { _save(cfg + _reg); }
   void restore(Config cfg) { _restore(cfg + _reg); }
 
-  l4_uint8_t type() const { return _type; }
   unsigned cap_offset() const { return _reg; }
 
 private:
-  l4_uint8_t _type;
-  unsigned   _reg;
+  unsigned _reg;
 
   virtual void _save(Config cfg) = 0;
   virtual void _restore(Config cfg) = 0;
@@ -51,7 +49,17 @@ public:
   void save(If *dev);
   void restore(If *dev);
 
-  Saved_cap *find_cap(l4_uint8_t type);
+  /// The saved capability of type `T`, nullptr if there is none.
+  template<typename T>
+  T *find_cap() const
+  {
+    for (auto const &c : _caps)
+      if (auto *t = dynamic_cast<T *>(c.get()))
+        return t;
+
+    return nullptr;
+  }
+
   void add_cap(std::unique_ptr<Saved_cap> cap)
   { _caps.push_front(std::move(cap)); }
 
