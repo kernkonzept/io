@@ -41,7 +41,6 @@ public:
      * \retval -L4_ENOSPC  All function numbers are in use.
      */
     int add_fn(Pci_dev *f);
-    void sort_fns();
 
     Pci_dev *fn(unsigned f) const { return _fns[f]; }
     void fn(unsigned f, Pci_dev *fn) { _fns[f] = fn; }

@@ -50,39 +50,6 @@ Vi::Pci_bridge::Dev::cmp(Vi::Pci_dev const *od) const
   return false;
 }
 
-void
-Vi::Pci_bridge::Dev::sort_fns()
-{
-  // disabled sorting because the relation of two functions is questionable
-#if 0
-  unsigned n;
-  for (n = 0; n < sizeof(_fns)/sizeof(_fns[0]) && _fns[n]; ++n)
-    ;
-
-  if (n < 2)
-    return;
-
-  bool exchg = false;
-
-  do
-    {
-      exchg = false;
-      for (unsigned i = 0; i < n - 1; ++i)
-        {
-          if (_fns[i]->dev()->function_nr() > _fns[i+1]->dev()->function_nr())
-            {
-              Pci_dev *t = _fns[i];
-              _fns[i] = _fns[i+1];
-              _fns[i+1] = t;
-              exchg = true;
-            }
-        }
-      n -= 1;
-    }
-  while (exchg && n >= 1);
-#endif
-}
-
 int
 Vi::Pci_bridge::Bus::add_fn(Vi::Pci_dev *pd, unsigned *slot, unsigned *fn)
 {
