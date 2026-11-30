@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <cstdarg>
+
 enum Debug_level
 {
   DBG_NONE  = 0,
@@ -21,6 +23,8 @@ enum Debug_level
 void set_debug_level(unsigned level);
 void d_printf(unsigned level, char const *fmt, ...)
   __attribute__((format(printf, 2, 3)));
+void d_vprintf(unsigned level, char const *object, char const *fmt,
+               va_list args);
 bool dlevel(unsigned level);
 
 enum Trace_events

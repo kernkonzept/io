@@ -16,6 +16,57 @@ namespace Hw { namespace Pci {
 class Bridge_if;
 
 /**
+ * Print a message about the PCI function at `addr`, see d_vprintf().
+ *
+ * The function is identified by its segment, bus, device and function
+ * number.
+ *
+ * \param level    Debug level of the message.
+ * \param segment  PCI segment of the function.
+ * \param addr     Config space address of the function.
+ * \param fmt      Format of the message, without the trailing newline.
+ * \param args     Arguments for `fmt`.
+ */
+inline void
+vprint(unsigned level, unsigned segment, Cfg_addr addr, char const *fmt,
+       va_list args)
+{
+  if (!dlevel(level))
+    return;
+
+  char bdf[sizeof("ssss:bb:dd.f")];
+  snprintf(bdf, sizeof(bdf), "%04x:%02x:%02x.%x",
+           static_cast<l4_uint16_t>(segment), addr.bus(), addr.dev(),
+           addr.fn());
+  d_vprintf(level, bdf, fmt, args);
+}
+
+/**
+ * Print an error message about the PCI function at `addr`, see vprint().
+ *
+ * For a function without a Hw::Pci::If, such as one that the PCI scan
+ * ignores. A function with one uses If::error().
+ */
+inline void __attribute__((format(printf, 3, 4)))
+error(unsigned segment, Cfg_addr addr, char const *fmt, ...)
+{
+  va_list args;
+  va_start(args, fmt);
+  vprint(DBG_ERR, segment, addr, fmt, args);
+  va_end(args);
+}
+
+/// Print a warning about the PCI function at `addr`, see error().
+inline void __attribute__((format(printf, 3, 4)))
+warn(unsigned segment, Cfg_addr addr, char const *fmt, ...)
+{
+  va_list args;
+  va_start(args, fmt);
+  vprint(DBG_WARN, segment, addr, fmt, args);
+  va_end(args);
+}
+
+/**
  * Abstract interface of a generic PCI device
  */
 class If : public virtual Dev_feature
@@ -57,6 +108,29 @@ public:
 
   Config config(unsigned reg = 0) const
   { return Config(cfg_addr(reg), config_space()); }
+
+  /**
+   * Print an error message about this function, see Hw::Pci::vprint().
+   *
+   * \param fmt  Format of the message, without the trailing newline, followed
+   *             by its arguments.
+   */
+  void __attribute__((format(printf, 2, 3))) error(char const *fmt, ...) const
+  {
+    va_list args;
+    va_start(args, fmt);
+    vprint(DBG_ERR, segment_nr(), cfg_addr(), fmt, args);
+    va_end(args);
+  }
+
+  /// Print a warning about this function, see error().
+  void __attribute__((format(printf, 2, 3))) warn(char const *fmt, ...) const
+  {
+    va_list args;
+    va_start(args, fmt);
+    vprint(DBG_WARN, segment_nr(), cfg_addr(), fmt, args);
+    va_end(args);
+  }
 };
 
 inline If::~If() = default;

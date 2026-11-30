@@ -455,12 +455,10 @@ public:
   {
     if (dlevel(DBG_ERR))
       {
-        printf("ERROR: %s: ", name());
         va_list a;
         va_start(a, fmt);
-        vprintf(fmt, a);
+        d_vprintf(DBG_ERR, name(), fmt, a);
         va_end(a);
-        putchar('\n');
       }
   }
 };

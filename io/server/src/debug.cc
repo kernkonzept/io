@@ -35,6 +35,34 @@ void d_printf(unsigned level, char const *fmt, ...)
 }
 
 /**
+ * Print a message line about an object.
+ *
+ * The line reads "<tag>: <object>: <message>". The tag is "error" for DBG_ERR
+ * and "warning" for DBG_WARN, lower levels have no tag.
+ *
+ * \param level   Debug level of the message.
+ * \param object  Identity of the object the message is about.
+ * \param fmt     Format of the message, without the trailing newline.
+ * \param args    Arguments for `fmt`.
+ */
+void d_vprintf(unsigned level, char const *object, char const *fmt,
+               va_list args)
+{
+  if (_debug_level < level)
+    return;
+
+  char const *tag = "";
+  if (level == DBG_ERR)
+    tag = "error: ";
+  else if (level == DBG_WARN)
+    tag = "warning: ";
+
+  printf("%s%s: ", tag, object);
+  vprintf(fmt, args);
+  putchar('\n');
+}
+
+/**
  * \brief Set the mask for event tracing (See debug.h for possible trace
  * events).
  */
