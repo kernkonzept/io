@@ -276,11 +276,11 @@ Hw::Pci::Dev::checked_cmd_write(l4_uint16_t mask, l4_uint16_t cmd)
     return ocmd;
 
   unsigned decoders = ncmd & ~ocmd & Hw::Pci::Config::CC_decoders;
-  unsigned enable_decoders = recheck_bars(decoders);
-  if (decoders && !enable_decoders)
+  unsigned failed_decoders = decoders & ~recheck_bars(decoders);
+  if (failed_decoders)
     {
       d_printf(DBG_WARN, "warning: could not set bars, disable decoders\n");
-      ncmd &= ~Hw::Pci::Config::CC_decoders | enable_decoders;
+      ncmd &= ~failed_decoders;
     }
 
   config().write<l4_uint16_t>(Hw::Pci::Config::Command, ncmd);
