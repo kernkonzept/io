@@ -446,7 +446,7 @@ public:
 
   /**
    * Convenience function for printing an error message with DBG_ERR verbose
-   * level together with the device name.
+   * level together with the device path.
    *
    * \param fmt  The format specifiers (sans newline) and the parameters for the
    *             error message.
@@ -457,7 +457,7 @@ public:
       {
         va_list a;
         va_start(a, fmt);
-        d_vprintf(DBG_ERR, name(), fmt, a);
+        d_vprintf(DBG_ERR, get_full_path().c_str(), fmt, a);
         va_end(a);
       }
   }
