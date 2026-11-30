@@ -35,17 +35,7 @@ inline int swig_instance_of(lua_State *L)
       return 1;
     }
 
-  swig_cast_info *iter = to->cast;
-  while (iter)
-    {
-      if (iter->type == usr->type)
-        {
-          lua_pushboolean(L, true);
-          return 1;
-        }
-      iter = iter->next;
-    }
-  lua_pushboolean(L, false);
+  lua_pushboolean(L, SWIG_TypeCheckStruct(usr->type, to) != nullptr);
   return 1;
 }
 %}
