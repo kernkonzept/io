@@ -192,10 +192,6 @@ Dwc_pcie::set_iatu_region(unsigned index, l4_uint64_t base_addr,
     }
 
   error("ATU not enabled @index %u", index);
-
-#ifdef ARCH_MIPS
-  asm volatile ("sync" : : : "memory");
-#endif
 }
 
 bool
