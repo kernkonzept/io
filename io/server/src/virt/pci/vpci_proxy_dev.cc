@@ -153,7 +153,7 @@ Vi::Pci_proxy_dev::Pci_proxy_dev(std::shared_ptr<Hw::Pci::If> const &hwf)
   for (int i = 0; i < 6;)
     i += _vbars.from_resource(i, _hwf->bar(i));
 
-  if (_hwf->rom())
+  if (_hwf->rom() && !_hwf->rom()->disabled())
     _rom = _hwf->rom()->start();
 
   if (scan_pci_caps())
@@ -191,7 +191,7 @@ Vi::Pci_proxy_dev::write_rom(l4_uint32_t v)
   if (0)
     printf("write ROM bar %x %p\n", v, p->rom());
   Resource *r = p->rom();
-  if (!r)
+  if (!r || r->disabled())
     return;
 
   l4_uint64_t size_mask = r->alignment();

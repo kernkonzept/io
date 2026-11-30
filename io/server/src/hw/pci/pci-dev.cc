@@ -377,7 +377,7 @@ Hw::Pci::Dev::recheck_bars(unsigned enable_decoders)
 bool
 Hw::Pci::Dev::enable_rom()
 {
-  if (!_rom)
+  if (!_rom || _rom->disabled())
     return false;
 
   auto c = config();
