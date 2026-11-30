@@ -11,7 +11,7 @@
 
 int res_init();
 
-#if defined(ARCH_x86) || defined(ARCH_amd64)
+#if defined(__i386__) || defined(__x86_64__)
 int res_get_ioport(unsigned port, int order);
 void res_revoke_ioport(unsigned port, unsigned size);
 #else

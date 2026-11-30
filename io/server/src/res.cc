@@ -424,7 +424,7 @@ void res_revoke_iomem(l4_uint64_t phys, l4_uint64_t size)
     }
 }
 
-#if defined(ARCH_amd64) || defined(ARCH_x86)
+#if defined(__x86_64__) || defined(__i386__)
 
 #include <l4/util/port_io.h>
 

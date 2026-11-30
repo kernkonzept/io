@@ -9,13 +9,13 @@
 #include "pci-root.h"
 #include <vector>
 
-#if defined(ARCH_x86) || defined(ARCH_amd64)
+#if defined(__i386__) || defined(__x86_64__)
 
 #include <l4/util/port_io.h>
 
 #endif
 
-#if defined(ARCH_x86) || defined(ARCH_amd64)
+#if defined(__i386__) || defined(__x86_64__)
 
 int
 Hw::Pci::Port_root_bridge::cfg_read(Hw::Pci::Cfg_addr addr, l4_uint32_t *value,

@@ -29,7 +29,7 @@ AcpiOsEnterSleep (
   return AE_ERROR;
 }
 
-#if defined(ARCH_amd64) || defined(ARCH_x86)
+#if defined(__x86_64__) || defined(__i386__)
 
 #include <l4/util/port_io.h>
 #define DEBUG_OSL_PORT_IO 0
@@ -230,7 +230,7 @@ AcpiOsReadPciConfiguration (
   Hw::Pci::Root_bridge *rb = Hw::Pci::root_bridge(PciId->Segment).get();
   if (!rb)
     {
-#if defined(ARCH_x86) || defined(ARCH_amd64)
+#if defined(__i386__) || defined(__x86_64__)
       if (Register >= 0x100)
         {
           d_printf(DBG_ERR, "error: PCI config space register out of range\n");
@@ -293,7 +293,7 @@ AcpiOsWritePciConfiguration (
   Hw::Pci::Root_bridge *rb = Hw::Pci::root_bridge(PciId->Segment).get();
   if (!rb)
     {
-#if defined(ARCH_x86) || defined(ARCH_amd64)
+#if defined(__i386__) || defined(__x86_64__)
       if (Register >= 0x100)
         {
           d_printf(DBG_ERR, "error: PCI config space register out of range\n");

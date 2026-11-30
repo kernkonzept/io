@@ -34,7 +34,7 @@ static inline int acpica_init() { return 0; }
 static inline void acpi_late_setup() {}
 #endif
 
-#if defined(CONFIG_L4IO_ACPI) && (defined(ARCH_x86) || defined(ARCH_amd64))
+#if defined(CONFIG_L4IO_ACPI) && (defined(__i386__) || defined(__x86_64__))
 int acpi_ecdt_scan();
 #else
 static inline int acpi_ecdt_scan() { return 0; }

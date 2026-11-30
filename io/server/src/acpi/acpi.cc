@@ -663,7 +663,7 @@ Hw::Pci::Platform_adapter_if *pci_platform_adapter;
 
 }
 
-#if defined(ARCH_x86) || defined(ARCH_amd64)
+#if defined(__i386__) || defined(__x86_64__)
 static std::shared_ptr<Hw::Pci::Root_bridge>
 create_port_bridge(int segment, int busnum, Hw::Device *dev)
 {
@@ -767,7 +767,7 @@ static void setup_pci_root()
   if (setup_pci_root_mmconfig())
     return;
 
-#if defined(ARCH_x86) || defined(ARCH_amd64)
+#if defined(__i386__) || defined(__x86_64__)
   // fall-back to port-based bridge
   acpi_create_pci_root_bridge = create_port_bridge;
   Hw::Pci::register_root_bridge(
@@ -907,7 +907,7 @@ int acpica_init()
 
 void acpi_late_setup()
 {
-#if defined(ARCH_x86) || defined(ARCH_amd64)
+#if defined(__i386__) || defined(__x86_64__)
   Hw::Acpi::setup_iommus();
 #endif
 }

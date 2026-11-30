@@ -489,7 +489,7 @@ run(int argc, char * const *argv)
       Iommu_dma_domain::init();
     }
 
-#if defined(ARCH_x86) || defined(ARCH_amd64)
+#if defined(__i386__) || defined(__x86_64__)
   hw_system_bus()->set_can_alloc_cb([](Resource const *r)
                                         {
                                           if ((r->type() == Resource::Mmio_res)
