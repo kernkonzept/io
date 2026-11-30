@@ -181,7 +181,7 @@ namespace Pci {
      *          BAR. In particular, for a 64-bit BAR 2 is returned, 1 else.
      *
      * This function set the BAR as invalid if `r == nullptr`,
-     * or if `r` is not valid or not compatible with PCI BARs.
+     * or if `r` is not valid, disabled or not compatible with PCI BARs.
      * Otherwise the BAR address is taken from r->start(). The size
      * is calculated from r->alignment(). The type from r->type(),
      * r->is_64bit(), and r->prefetchable().
@@ -189,7 +189,7 @@ namespace Pci {
     template<typename RESOURCE>
     unsigned from_resource(unsigned bar, RESOURCE *r)
     {
-      if (!r || !r->valid())
+      if (!r || !r->valid() || r->disabled())
         {
           set_invalid(bar);
           return 1;
