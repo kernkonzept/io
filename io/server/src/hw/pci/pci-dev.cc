@@ -15,6 +15,7 @@
 
 // for the printf in discover_pci_caps
 #include <cstdio>
+#include <algorithm>
 
 #ifdef CONFIG_L4IO_PCIID_DB
 # include "pciids.h"
@@ -738,7 +739,18 @@ Hw::Pci::Dev::discover_pcie_caps()
 #ifdef CONFIG_L4IO_PCI_SRIOV
   // Before handling SR-IOV, first the ARI cap must have been handled, as SR-IOV
   // depends on ARI forwarding being configured.
-  handle_ext_cap(Hw::Pci::Sr_iov_cap::Id, Hw::Pci::Dev::handle_sriov_cap);
+  // SR-IOV is only enabled for devices explicitly listed via --enable-sriov.
+  auto const &whitelist = Io_config::cfg->sriov_whitelist();
+  Whitelisted_sriov_device const dev(cfg.vendor(), cfg.device());
+  if (std::find(whitelist.begin(), whitelist.end(), dev) != whitelist.end())
+    {
+      d_printf(DBG_INFO, "Handling SR-IOV cap for %04x:%04x\n",
+               cfg.vendor(), cfg.device());
+      handle_ext_cap(Hw::Pci::Sr_iov_cap::Id, Hw::Pci::Dev::handle_sriov_cap);
+    }
+  else
+    d_printf(DBG_DEBUG, "Ignoring SR-IOV cap for %04x:%04x\n",
+             cfg.vendor(), cfg.device());
 #endif
   handle_ext_cap(Hw::Pci::Acs_cap::Id, Hw::Pci::Dev::handle_acs_cap);
 }

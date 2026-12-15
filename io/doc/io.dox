@@ -314,7 +314,7 @@
  * -----------------------
  * The Io Server supports the following optional parameters:
  *
- *     [--verbose|v] [--transparent-msi] [--trace <trace_mask>] [--acpi-debug-level <debug_level>] [config_files]
+ *     [--verbose|v] [--transparent-msi] [--trace <trace_mask>] [--acpi-debug-level <debug_level>] [--enable-sriov <vendor_id>:<device_id>] [config_files]
  *
  * - **verbose|v**
  *
@@ -339,6 +339,13 @@
  *  target="_blank"> ACPI Debug Output</a> for details. By default,
  *  the ACPI debug level is set to
  *  `ACPI_LV_INIT | ACPI_LV_TABLES | ACPI_LV_VERBOSE_INFO`.
+ *
+ * - **enable-sriov \<vendor_id>:\<device_id>**
+ *
+ *  Only available if Io is built with the experimental `CONFIG_L4IO_PCI_SRIOV`
+ *  option. Enable SR-IOV for PCI devices with the given vendor and device ID,
+ *  both given as hexadecimal numbers (e.g. `8086:1563`). Can be specified
+ *  multiple times. SR-IOV is not enabled for any device that is not listed.
  *
  * - **trace \<trace_mask>**
  *

@@ -31,7 +31,9 @@
 #include <cstdio>
 #include <typeinfo>
 #include <algorithm>
+#include <charconv>
 #include <string>
+#include <string_view>
 #include <getopt.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -105,11 +107,20 @@ public:
   void set_transparent_msi(bool v) { _do_transparent_msi = v; }
 
   int verbose() const override { return _verbose_lvl; }
+
+  std::vector<Whitelisted_sriov_device> const &
+  sriov_whitelist() const override
+  { return _sriov_whitelist; }
+
+  void add_sriov_whitelist(Whitelisted_sriov_device const &wd)
+  { _sriov_whitelist.push_back(wd); }
+
   void inc_verbosity() { ++_verbose_lvl; }
 
 private:
   bool _do_transparent_msi;
   int _verbose_lvl;
+  std::vector<Whitelisted_sriov_device> _sriov_whitelist;
 };
 
 static Io_config_x _my_cfg __attribute__((init_priority(30000)));
@@ -234,7 +245,31 @@ read_config(char const *cfg_file, lua_State *lua)
   return -1;
 }
 
+#ifdef CONFIG_L4IO_PCI_SRIOV
+static bool
+parse_pci_id(std::string_view s, l4_uint16_t *id)
+{
+  char const *end = s.data() + s.size();
+  auto [ptr, ec] = std::from_chars(s.data(), end, *id, 16);
+  return ec == std::errc() && ptr == end;
+}
 
+static bool
+parse_enable_sriov_arg(std::string_view arg, Io_config_x *cfg)
+{
+  auto sep = arg.find(':');
+  if (sep == std::string_view::npos)
+    return false;
+
+  l4_uint16_t vendor, device;
+  if (   !parse_pci_id(arg.substr(0, sep), &vendor)
+      || !parse_pci_id(arg.substr(sep + 1), &device))
+    return false;
+
+  cfg->add_sriov_whitelist(Whitelisted_sriov_device(vendor, device));
+  return true;
+}
+#endif
 
 static int
 arg_init(int argc, char * const *argv, Io_config_x *cfg)
@@ -248,6 +283,7 @@ arg_init(int argc, char * const *argv, Io_config_x *cfg)
         OPT_TRANSPARENT_MSI   = 1,
         OPT_TRACE             = 2,
         OPT_ACPI_DEBUG        = 3,
+        OPT_ENABLE_SRIOV      = 4,
       };
 
       struct option opts[] =
@@ -256,6 +292,9 @@ arg_init(int argc, char * const *argv, Io_config_x *cfg)
         { "transparent-msi",   0, 0, OPT_TRANSPARENT_MSI },
         { "trace",             1, 0, OPT_TRACE },
         { "acpi-debug-level",  1, 0, OPT_ACPI_DEBUG },
+#ifdef CONFIG_L4IO_PCI_SRIOV
+        { "enable-sriov",      1, 0, OPT_ENABLE_SRIOV },
+#endif
         { 0, 0, 0, 0 },
       };
 
@@ -286,6 +325,17 @@ arg_init(int argc, char * const *argv, Io_config_x *cfg)
             printf("Set acpi debug level to 0x%08x\n", acpi_debug_level);
             break;
           }
+#ifdef CONFIG_L4IO_PCI_SRIOV
+        case OPT_ENABLE_SRIOV:
+          if (!parse_enable_sriov_arg(optarg, cfg))
+            {
+              printf("ERROR: invalid argument to --enable-sriov: '%s'. "
+                     "Expected <vendor_id>:<device_id> in hex, "
+                     "e.g. 8086:1563.\n", optarg);
+              exit(1);
+            }
+          break;
+#endif
         }
     }
   return optind;
@@ -468,6 +518,12 @@ run(int argc, char * const *argv)
       printf("ERROR: no 'dma_mgr' capability! This cap needs to be granted from moe.\n");
       exit(1);
     }
+
+#ifdef CONFIG_L4IO_PCI_SRIOV
+  d_printf(DBG_INFO, "SR-IOV whitelist:\n");
+  for (Whitelisted_sriov_device const &wd : Io_config::cfg->sriov_whitelist())
+    d_printf(DBG_INFO, "  %04x:%04x\n", wd.vendor_id, wd.device_id);
+#endif
 
   res_init();
 
